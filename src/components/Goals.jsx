@@ -22,7 +22,7 @@
  * The current goals wording is proposed content built from the
  * initiative's direction and has not yet received final official wording.
  * TODO: verify goals wording with initiative leadership.
- * The wording lives only in goals.json — replacement touches one file.
+ * The wording lives only in goals.json  -  replacement touches one file.
  */
 import goals from '../data/goals.json'
 import SectionHeading from './SectionHeading'

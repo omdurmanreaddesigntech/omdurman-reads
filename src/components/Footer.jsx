@@ -20,7 +20,7 @@
  *
  * Important behavior:
  * Social icons render only for URLs that are officially configured. Empty
- * URLs are hidden entirely — the site never links to a guessed page.
+ * URLs are hidden entirely  -  the site never links to a guessed page.
  */
 import initiative from '../data/initiative.json'
 import { siteConfig } from '../config/site'
@@ -88,7 +88,7 @@ export default function Footer() {
         </div>
 
         <p className="mt-10 border-t border-border-soft pt-6 text-center text-sm text-muted-ink">
-          © {currentYear} {initiative.name} — مبادرة مجتمعية تطوعية
+          © {currentYear} {initiative.name}  -  مبادرة مجتمعية تطوعية
         </p>
       </div>
     </footer>

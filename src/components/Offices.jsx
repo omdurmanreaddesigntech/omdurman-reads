@@ -7,8 +7,8 @@
  * the offices serve.
  *
  * Why it exists:
- * Shows that the initiative is built on complementary specialized teams —
- * the collective-work message of the narrative — through an OfficeCard
+ * Shows that the initiative is built on complementary specialized teams  - 
+ * the collective-work message of the narrative  -  through an OfficeCard
  * grid.
  *
  * Used by:
@@ -22,7 +22,7 @@
  * Important:
  * office.leaders contains only officially confirmed names. For offices
  * whose leadership is not yet confirmed, the leaders array is empty and
- * the card renders name-only until the data is updated — no names are
+ * the card renders name-only until the data is updated  -  no names are
  * invented.
  */
 import offices from '../data/offices.json'

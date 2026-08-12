@@ -13,7 +13,7 @@
  * App.jsx
  *
  * Data:
- * Reads `initiative.navigation` (src/data/initiative.json) — each item has
+ * Reads `initiative.navigation` (src/data/initiative.json)  -  each item has
  * an anchor `id` and an Arabic `label`.
  *
  * Accessibility:
@@ -43,7 +43,7 @@ export default function Navbar() {
   }, [isMenuOpen])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-soft bg-background/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border-soft bg-background">
       <nav
         aria-label="التنقل الرئيسي"
         className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3"

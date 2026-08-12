@@ -14,8 +14,8 @@
  * About.jsx, Goals.jsx, WhatWeDo.jsx, Offices.jsx, Future.jsx, JoinUs.jsx
  *
  * Data:
- * `title` — the Arabic heading text, sourced from the section data files.
- * `className` — optional layout overrides from the caller.
+ * `title`  -  the Arabic heading text, sourced from the section data files.
+ * `className`  -  optional layout overrides from the caller.
  */
 export default function SectionHeading({ title, className }) {
   return (

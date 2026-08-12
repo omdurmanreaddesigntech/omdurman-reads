@@ -16,11 +16,11 @@
  * WhatWeDoCard.jsx
  *
  * Data:
- * `name` — one of the keys below; falls back to the book icon when the
+ * `name`  -  one of the keys below; falls back to the book icon when the
  * key is unknown so a data typo never renders an empty card.
  *
  * Accessibility:
- * Icons here are decorative (aria-hidden, focusable=false) — the card
+ * Icons here are decorative (aria-hidden, focusable=false)  -  the card
  * title already provides the accessible name.
  */
 const icons = {

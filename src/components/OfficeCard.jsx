@@ -16,7 +16,7 @@
  * Receives one office object ({ id, name, description, leaders[] }) and
  * its list position. `description` and `leaders` are intentionally
  * optional: leadership is only partially confirmed, and unconfirmed names
- * are never invented — empty fields simply render nothing.
+ * are never invented  -  empty fields simply render nothing.
  */
 export default function OfficeCard({ office, index }) {
   const number = String(index + 1).padStart(2, '0')

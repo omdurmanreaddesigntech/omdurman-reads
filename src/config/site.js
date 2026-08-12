@@ -2,8 +2,8 @@
  * Public site configuration.
  *
  * Why it exists:
- * Keeps values that may change independently from the UI — the WhatsApp
- * community link and social URLs — out of individual components, so a
+ * Keeps values that may change independently from the UI  -  the WhatsApp
+ * community link and social URLs  -  out of individual components, so a
  * future update touches exactly one file.
  *
  * Used by:
@@ -13,7 +13,7 @@ export const siteConfig = {
   /**
    * Official WhatsApp community link.
    *
-   * Not available yet — keep the placeholder. Do not invent a number or
+   * Not available yet  -  keep the placeholder. Do not invent a number or
    * a fake URL. When the initiative provides the official link, replace
    * this single string only.
    */

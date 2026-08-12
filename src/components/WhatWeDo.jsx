@@ -6,7 +6,7 @@
  * card grid, introduced by a short statement.
  *
  * Why it exists:
- * Answers "ماذا نفعل؟" in the narrative flow — turning the initiative's
+ * Answers "ماذا نفعل؟" in the narrative flow  -  turning the initiative's
  * idea into concrete, joinable work areas.
  *
  * Used by:

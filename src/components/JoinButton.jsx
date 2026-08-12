@@ -10,15 +10,15 @@
  * must already exist visually and structurally without pointing at a fake
  * destination. This component centralizes that behavior: with no official
  * URL it renders a disabled placeholder button marked "قريباً"; the moment
- * the URL is configured, it becomes a real external link — no component
+ * the URL is configured, it becomes a real external link  -  no component
  * changes required, only src/config/site.js.
  *
  * Used by:
  * Hero.jsx, JoinUs.jsx
  *
  * Data:
- * `label` — CTA text. `unavailableLabel` — shown next to the CTA while
- * the link is pending. `className` — styling from the caller.
+ * `label`  -  CTA text. `unavailableLabel`  -  shown next to the CTA while
+ * the link is pending. `className`  -  styling from the caller.
  */
 import { isWhatsappAvailable, siteConfig } from '../config/site'
 

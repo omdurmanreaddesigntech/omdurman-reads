@@ -25,7 +25,7 @@ import JoinButton from './JoinButton'
 export default function Hero() {
   return (
     <section className="relative overflow-hidden">
-      {/* Decorative backdrop — pure visual, invisible to assistive tech. */}
+      {/* Decorative backdrop  -  pure visual, invisible to assistive tech. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute -start-24 top-8 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
         <div className="absolute -end-24 bottom-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />

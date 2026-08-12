@@ -6,8 +6,8 @@
  * two side-by-side statements answering "لماذا نعمل؟".
  *
  * Why it exists:
- * Vision and mission are conceptually paired, so one section hosts both —
- * each as its own heading — keeping the narrative together without
+ * Vision and mission are conceptually paired, so one section hosts both  - 
+ * each as its own heading  -  keeping the narrative together without
  * adding an extra page section.
  *
  * Used by:

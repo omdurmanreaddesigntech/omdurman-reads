@@ -2,7 +2,7 @@
  * Future
  *
  * Purpose:
- * Shares the initiative's forward direction ("إلى أين نتجه؟") — where the
+ * Shares the initiative's forward direction ("إلى أين نتجه؟")  -  where the
  * work is heading and the ambition to become a lasting community effort.
  *
  * Why it exists:
