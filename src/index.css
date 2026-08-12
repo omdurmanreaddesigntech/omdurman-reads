@@ -94,6 +94,47 @@
   }
 }
 
+@layer components {
+  /* Shared page container: centered, capped width, mobile-first padding. */
+  .container-page {
+    margin-inline: auto;
+    max-width: 72rem;
+    padding-inline: 1.5rem;
+  }
+
+  /*
+   * Primary call-to-action button.
+   * Used by: JoinButton.jsx callers (Hero, JoinUs).
+   * Brown background + white text reaches ~7:1 contrast (WCAG AA); amber is
+   * reserved for decorative accents and large display text. A disabled state
+   * keeps the placeholder CTA visible but inert until the WhatsApp link exists.
+   */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 3rem;
+    padding-inline: 2rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    transition: background-color 200ms;
+  }
+  .btn-primary:hover {
+    background-color: var(--color-primary-hover);
+  }
+  .btn-primary:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  .btn-primary:disabled {
+    cursor: not-allowed;
+    opacity: 1;
+  }
+}
+
 /* Respect users who prefer reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html {
