@@ -3,21 +3,25 @@
  *
  * Why it exists:
  * Keeps values that may change independently from the UI  -  the WhatsApp
- * community link and social URLs  -  out of individual components, so a
- * future update touches exactly one file.
+ * community link, social URLs, and contact channels  -  out of individual
+ * components, so a future update touches exactly one file.
  *
  * Used by:
- * Navbar.jsx, JoinUs.jsx, Footer.jsx
+ * Footer.jsx (siteConfig), JoinButton.jsx (siteConfig +
+ * isWhatsappAvailable), BrandLogo.jsx (brandAssets). Navbar imports
+ * JoinButton for its mobile menu join item (which reads this file); the
+ * Navbar desktop CTA and JoinUs do not - their join CTA is an anchor scroll
+ * to #join.
  */
 export const siteConfig = {
   /**
    * Official WhatsApp community link.
    *
-   * Not available yet  -  keep the placeholder. Do not invent a number or
-   * a fake URL. When the initiative provides the official link, replace
-   * this single string only.
+   * Empty on purpose: the official link is not available yet. Do not invent
+   * a number or a fake URL. When the initiative provides the official link,
+   * replace this single string only; the UI switches automatically.
    */
-  whatsappCommunityUrl: 'REPLACE_WITH_OFFICIAL_WHATSAPP_LINK',
+  whatsappCommunityUrl: '',
 
   /**
    * Official social media URLs.
@@ -29,6 +33,18 @@ export const siteConfig = {
     facebook: '',
     instagram: '',
   },
+
+  /**
+   * Official contact channels.
+   *
+   * Empty until officially provided - never invent an email address or a
+   * phone number. The footer renders a contact chip only when a value
+   * exists here.
+   */
+  contact: {
+    email: '',
+    phone: '',
+  },
 }
 
 /**
@@ -36,14 +52,16 @@ export const siteConfig = {
  *
  * Why it exists:
  * Centralizes replaceable identity assets so the official logo can be
- * added later without modifying UI components. When the official SVG is
- * available, drop it at public/assets/logo/ and set `logo` to its path.
+ * swapped without modifying UI components. `logo` is the bundled asset
+ * import (Vite hashes it into /assets on build).
  *
  * Used by:
  * BrandLogo.jsx
  */
+import logoUrl from '../assets/logo/Logo.jpeg'
+
 export const brandAssets = {
-  logo: '',
+  logo: logoUrl,
 }
 
 /**

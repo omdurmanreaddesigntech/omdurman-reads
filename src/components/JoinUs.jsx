@@ -27,7 +27,7 @@ export default function JoinUs() {
   const { join } = initiative
 
   return (
-    <section id="join" className="bg-muted-surface py-section">
+    <section id="join" className="section-dvh bg-muted-surface py-section">
       <div className="container-page flex flex-col items-center text-center">
         <SectionHeading title={join.title} className="flex flex-col items-center" />
 
@@ -39,7 +39,10 @@ export default function JoinUs() {
 
         <p className="mt-8 text-lead font-bold text-primary">{join.opening}</p>
         <p className="mx-auto mt-4 max-w-2xl text-lg">{join.body}</p>
-
+        <p className="mt-6 text-lead font-bold text-foreground">{join.closing}</p>
+        {/* The CTA receives only `label`: `unavailableLabel` keeps JoinButton's
+         * default 'قريباً', and initiative.join.unavailableLabel is not passed
+         * (AUDIT-PLAN F5, open - see CODEBASE_GUIDE section 13.2). */}
         <JoinButton label={join.ctaLabel} className="btn-primary mt-10 w-full sm:w-auto" />
       </div>
     </section>

@@ -13,7 +13,7 @@
  * lets cards reference an icon by a plain string from the JSON data.
  *
  * Used by:
- * WhatWeDoCard.jsx
+ * WhatWeDoCard.jsx, Hero.jsx (both pass an icon key from the data).
  *
  * Data:
  * `name`  -  one of the keys below; falls back to the book icon when the

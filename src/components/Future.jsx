@@ -24,7 +24,7 @@ export default function Future() {
   const { future } = initiative
 
   return (
-    <section id="future" className="py-section">
+    <section id="future" className="section-dvh py-section">
       <div className="container-page">
         <SectionHeading title={future.title} className="flex flex-col items-center text-center" />
 

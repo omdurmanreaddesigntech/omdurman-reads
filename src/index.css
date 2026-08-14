@@ -8,33 +8,48 @@
  * properties (ms-/me-, ps-/pe-, start-/end-, text-start/end) instead of
  * hardcoding left/right, so the layout stays correct across RTL/LTR.
  *
- * Palette rationale (search-engine derived, contrast-checked to WCAG AA):
- * - Page amber/cream background with a deep warm ink for body text.
- * - Book-brown is the primary action color: white text on it gives ~7:1
- *   contrast, so primary CTAs and links use brown, not amber.
- * - Amber is reserved for large display text or decorative accents: on the
- *   cream background it sits near 3:1, which fails AA for normal text.
+ * Identity (global navy redesign, owner-approved 2026-08-13):
+ * - One dark field: a radial vignette from deep blue #0B357C at the center
+ *   out to dark navy #02102E at the outer edges. White ink sits on it at
+ *   ~13-17:1 (AA/AAA), so white carries text, links, active states, and
+ *   focus rings.
+ * - CTAs invert the field: white pills with deep-navy text (~13:1 on the
+ *   page, and on the pill itself).
+ * - Secondary text uses a light blue-grey (muted-ink) that stays AA on
+ *   every navy surface.
+ * - Cards and bands step the navy upward (lighter, toward the center
+ *   blue) so sections keep their quiet rhythm without leaving the dark.
+ * - The official logo (JPEG) renders in the header and footer brand slots.
  *
- * Type: Amiri (display/serif headings) + Tajawal (sans body). Both are
- * self-hosted via @fontsource to avoid a render-blocking third-party
- * request (imports live in main.jsx).
+ * Type: IBM Plex Sans Arabic everywhere - display headings in 700, body in
+ * 400/500/700. Self-hosted via @fontsource (imports + preload live in
+ * main.jsx / src/fonts.js).
+ */
+
+/*
+ * Tailwind v4 namespace tokens generate utilities automatically:
+ * --color-primary -> text-primary / bg-primary / ring-primary,
+ * --radius-card -> rounded-card, --shadow-card -> shadow-card,
+ * --text-hero etc. -> text-hero. Keep every visual value here in @theme
+ * and reference tokens only - no raw hex codes inside components.
  */
 @theme {
-  /* Brand palette */
-  --color-background: #fffbeb;
-  --color-foreground: #1c1917;
-  --color-primary: #92400e;
-  --color-primary-hover: #78350f;
-  --color-accent: #d97706;
-  --color-muted-ink: #57534e;
-  --color-muted-surface: #f5f0e6;
-  --color-card: #ffffff;
-  --color-border-soft: #e7dfcc;
-  --color-ring: #92400e;
+  /* Brand palette (navy vignette system) */
+  --color-background: #02102e;
+  --color-foreground: #ffffff;
+  --color-primary: #ffffff;
+  --color-primary-hover: #dce8ff;
+  --color-accent: #ffffff;
+  --color-muted-ink: #c9d4e8;
+  --color-muted-surface: #0c3368;
+  --color-card: #0f3d7e;
+  --color-panel: #0b357c;
+  --color-border-soft: rgb(255 255 255 / 0.14);
+  --color-ring: #ffffff;
 
   /* Typography */
-  --font-display: "Amiri", "Serif", serif;
-  --font-body: "Tajawal", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
 
   /* Fluid type scale: base = 375px, grows with viewport, no breakpoints */
   --text-hero: clamp(2rem, 8vw, 3.5rem);
@@ -50,8 +65,9 @@
   --radius-card: 0.75rem;
   --radius-pill: 9999px;
 
-  /* One warm soft card shadow used everywhere  -  consistency is brand */
-  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 8px 24px -8px rgb(146 64 14 / 0.12);
+  /* One deep navy card shadow: soft black drop lifts cards off the
+     vignette (a teal tint would be invisible on the dark field) */
+  --shadow-card: 0 10px 30px -12px rgb(0 0 0 / 0.55);
 
   /* Vertical rhythm between sections */
   --spacing-section: clamp(3rem, 10vw, 6rem);
@@ -62,6 +78,19 @@
   padding-block: var(--spacing-section);
 }
 
+/*
+ * Full-viewport sections: every narrative section fills one viewport
+ * (100dvh) and centers its content vertically, so scrolling moves between
+ * complete screens. min-height (not height) so a section whose content is
+ * taller than the viewport grows instead of clipping.
+ */
+@utility section-dvh {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -69,6 +98,16 @@
 
   body {
     background-color: var(--color-background);
+    /* The one full-page vignette: deep blue center fading to navy edges.
+     * fixed attachment keeps it centered behind every section; where the
+     * browser ignores it (mobile), the gradient simply scrolls with the
+     * page and the navy base still holds the dark field. */
+    background-image: radial-gradient(
+      ellipse at center,
+      var(--color-panel) 0%,
+      var(--color-background) 72%
+    );
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-body);
     line-height: 1.75;
@@ -89,7 +128,7 @@
   }
 
   ::selection {
-    background-color: var(--color-accent);
+    background-color: var(--color-primary);
     color: var(--color-background);
   }
 }
@@ -104,10 +143,11 @@
 
   /*
    * Primary call-to-action button.
-   * Used by: JoinButton.jsx callers (Hero, JoinUs).
-   * Brown background + white text reaches ~7:1 contrast (WCAG AA); amber is
-   * reserved for decorative accents and large display text. A disabled state
-   * keeps the placeholder CTA visible but inert until the WhatsApp link exists.
+   * Used by: JoinButton.jsx callers (Hero, JoinUs) and the Navbar CTA.
+   * Inverted for the navy field: a white pill with deep-navy text reaches
+   * ~13:1 against the page and on the pill itself (WCAG AA/AAA); the
+   * hover softens to a light blue-white. A disabled state keeps the
+   * placeholder CTA visible but inert until the WhatsApp link exists.
    */
   .btn-primary {
     display: inline-flex;
@@ -118,12 +158,16 @@
     padding-inline: 2rem;
     border-radius: var(--radius-pill);
     background-color: var(--color-primary);
-    color: #ffffff;
+    color: var(--color-background);
     font-weight: 700;
     transition: background-color 200ms;
   }
   .btn-primary:hover {
     background-color: var(--color-primary-hover);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active {
+    transform: translateY(0);
   }
   .btn-primary:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -133,12 +177,102 @@
     cursor: not-allowed;
     opacity: 1;
   }
+
+  /*
+   * Secondary call-to-action link.
+   * Used by: Hero.jsx ("تعرّف على المبادرة" → #about).
+   * A quiet outline button that complements the primary CTA without
+   * competing with it; same pill geometry, secondary emphasis.
+   */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 3rem;
+    padding-inline: 2rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border-soft);
+    background-color: transparent;
+    color: var(--color-primary);
+    font-weight: 700;
+    transition:
+      background-color 200ms,
+      border-color 200ms,
+      transform 200ms;
+  }
+  .btn-secondary:hover {
+    background-color: var(--color-muted-surface);
+    border-color: var(--color-accent);
+    transform: translateY(-1px);
+  }
+  .btn-secondary:active {
+    transform: translateY(0);
+  }
+  .btn-secondary:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /*
+   * Section scroll-reveal.
+   * Used by: Reveal.jsx wrappers in App.jsx.
+   * Sections start slightly offset and fade up once scrolled into view.
+   * Opacity/transform only - no layout shift. Disabled entirely under
+   * prefers-reduced-motion (see the media query below).
+   */
+  .reveal {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
+
+/*
+ * Card grid stagger.
+ * Used by: card <ul> grids in Goals.jsx, WhatWeDo.jsx, Offices.jsx.
+ * Children of a revealed section rise in sequence (30-50ms apart) so the
+ * grid feels choreographed instead of arriving as one block. The reduced
+ * motion block below zeroes the delays and keeps cards fully visible.
+ */
+.stagger > li {
+  opacity: 0;
+  transform: translateY(1rem);
+  transition:
+    opacity 600ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.is-visible .stagger > li {
+  opacity: 1;
+  transform: none;
+}
+.stagger > li:nth-child(2) { transition-delay: 50ms; }
+.stagger > li:nth-child(3) { transition-delay: 100ms; }
+.stagger > li:nth-child(4) { transition-delay: 150ms; }
+.stagger > li:nth-child(5) { transition-delay: 200ms; }
+.stagger > li:nth-child(6) { transition-delay: 250ms; }
 
 /* Respect users who prefer reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .reveal,
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .stagger > li {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0ms !important;
   }
   *,
   *::before,

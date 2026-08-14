@@ -24,7 +24,7 @@ export default function OfficeCard({ office, index }) {
 
   return (
     <article className="h-full rounded-card bg-card p-6 shadow-card">
-      <span aria-hidden="true" className="text-h3 font-bold text-accent">
+      <span aria-hidden="true" className="text-h2 font-bold text-primary">
         {number}
       </span>
       <h3 className="mt-3 text-h3 font-bold text-foreground">{office.name}</h3>
@@ -35,7 +35,7 @@ export default function OfficeCard({ office, index }) {
         <ul className="mt-5 space-y-3 border-t border-border-soft pt-4">
           {office.leaders.map((leader) => (
             <li key={leader.name}>
-              <span className="font-semibold text-foreground">{leader.name}</span>
+              <span className="font-bold text-foreground">{leader.name}</span>
               <span className="ms-2 text-sm text-muted-ink">{leader.role}</span>
             </li>
           ))}

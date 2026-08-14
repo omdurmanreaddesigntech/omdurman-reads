@@ -31,7 +31,7 @@ import OfficeCard from './OfficeCard'
 
 export default function Offices() {
   return (
-    <section id="offices" className="py-section">
+    <section id="offices" className="section-dvh py-section">
       <div className="container-page">
         <SectionHeading title={offices.title} className="flex flex-col items-center text-center" />
 
@@ -41,7 +41,8 @@ export default function Offices() {
           ))}
         </div>
 
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Same `.stagger` + Reveal pairing as Goals/WhatWeDo (index.css). */}
+        <ul className="stagger mt-10 grid gap-6 md:grid-cols-2">
           {offices.items.map((office, index) => (
             <li key={office.id} className="h-full">
               <OfficeCard office={office} index={index} />
