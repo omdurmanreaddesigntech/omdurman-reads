@@ -558,10 +558,12 @@ zone was deleted - see section 17).
 8. **`contentStatus.js`** is intentionally unreferenced; AGENTS.md and the
    README handoff mirror it. Do not import it.
 9. **JSON cannot carry comments**; schemas live in section 7 of this guide.
-10. **Build sizes** (2026-08-13): JS 222.22 kB (gzip 68.88 kB), CSS 55.15
-    kB (gzip 9.23 kB) - under QD targets (200/50 kB gzip). The
-    unreferenced manifest contributes nothing to the bundle. Deleted demo
-    files never contributed (dev-only).
+10. **Build sizes** (2026-08-13, post demo-zone deletion): JS 222.22 kB
+    (gzip 68.88 kB), CSS 36.25 kB (gzip 6.79 kB) - under QD targets
+    (200/50 kB gzip). The unreferenced manifest contributes nothing to
+    the bundle. Deleting the dev-only galleries also shrank the CSS
+    (~19 kB): their utility classes had been feeding Tailwind's content
+    scan.
 11. **Git state**: 13 commits at the audit baseline; the working tree was
     then consolidated into three commits (dev-only deletions, audit-era
     content pass, docs + infra baseline). AGENTS.md, .design-lock.md,
