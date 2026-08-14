@@ -1,3 +1,11 @@
 [build]
   command = "npm run build"
   publish = "dist"
+
+# SPA fallback: office detail pages (and future legal pages) are client-side
+# routes. Netlify serves existing files first, so /assets/* immutable cache
+# and the JSON-LD entry point keep working; only unknown paths fall through.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

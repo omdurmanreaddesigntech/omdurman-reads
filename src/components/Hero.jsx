@@ -37,6 +37,7 @@
  * interfere with focus or screen readers. The two CTAs stack full-width
  * on small screens and sit side-by-side from the sm breakpoint.
  */
+import { Link } from 'react-router-dom'
 import initiative from '../data/initiative.json'
 import Icon from './icons'
 import JoinButton from './JoinButton'
@@ -94,12 +95,12 @@ export default function Hero() {
             label={initiative.hero.ctaLabel}
             className="btn-primary w-full sm:w-auto"
           />
-          <a
-            href="#about"
+          <Link
+            to="/#about"
             className="btn-secondary w-full sm:w-auto"
           >
             {initiative.hero.secondaryCtaLabel}
-          </a>
+          </Link>
         </div>
       </div>
     </section>

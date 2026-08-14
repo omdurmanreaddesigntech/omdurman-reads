@@ -7,17 +7,32 @@
  * the offices serve.
  *
  * Why it exists:
- * Shows that the initiative is built on complementary specialized teams  - 
- * the collective-work message of the narrative  -  through an OfficeCard
- * grid.
+ * Shows that the initiative is built on complementary specialized teams  -
+ * the collective-work message of the narrative  -  as an organizational
+ * chart: the executive office leads the structure and the specialized
+ * offices branch beneath it.
  *
  * Used by:
  * App.jsx
  *
  * Data:
  * Reads the entire offices section from src/data/offices.json
- * ({ title, intro[], closing, items[] }), the single source of truth for
- * office data.
+ * ({ title, intro[], closing, readMoreLabel, detailLabels, items[] }), the
+ * single source of truth for office data. Each item carries an `id` (the
+ * detail-page slug), `name`, `description`, structured `details[]` blocks
+ * for the detail page (official client copy for finance + tech-design;
+ * empty `[]` for the others until supplied), and confirmed `leaders[]`.
+ * The first item (المكتب التنفيذي) is the lead node of the chart; the
+ * rest are its branches. The branch order is the data order  -  no office
+ * structure is invented. The "اقرأ المزيد" link routes to
+ * /offices/<office.id> (see OfficeCard.jsx / OfficeDetail.jsx).
+ *
+ * Layout (owner-selected 2026-08-13, "07 - Org chart"):
+ * A quiet organizational tree. The executive office is a centered lead
+ * card, then a pure-CSS spine (vertical drop, horizontal rail, second
+ * drop) connects it to a two-column grid of branch cards; the last branch
+ * spans both columns to close the tree symmetrically. Selected from the
+ * Offices layout gallery (dev-only gallery deleted pre-ship 2026-08-13).
  *
  * Important:
  * office.leaders contains only officially confirmed names. For offices
@@ -30,6 +45,8 @@ import SectionHeading from './SectionHeading'
 import OfficeCard from './OfficeCard'
 
 export default function Offices() {
+  const [leadOffice, ...branchOffices] = offices.items
+
   return (
     <section id="offices" className="section-dvh py-section">
       <div className="container-page">
@@ -41,14 +58,23 @@ export default function Offices() {
           ))}
         </div>
 
-        {/* Same `.stagger` + Reveal pairing as Goals/WhatWeDo (index.css). */}
-        <ul className="stagger mt-10 grid gap-6 md:grid-cols-2">
-          {offices.items.map((office, index) => (
-            <li key={office.id} className="h-full">
-              <OfficeCard office={office} index={index} />
-            </li>
-          ))}
-        </ul>
+        <div className="mx-auto mt-10 max-w-2xl">
+          {/* Lead node: the executive office sits at the top of the tree. */}
+          <OfficeCard office={leadOffice} variant="lead" readMoreLabel={offices.readMoreLabel} />
+
+          {/* Same `.stagger` + Reveal pairing as Goals/WhatWeDo (index.css).
+           * The last branch spans both columns so the tree closes evenly. */}
+          <ul className="stagger mt-6 grid gap-5 md:grid-cols-2">
+            {branchOffices.map((office, index) => (
+              <li
+                key={office.id}
+                className={`h-full ${index === branchOffices.length - 1 ? 'md:col-span-2' : ''}`}
+              >
+                <OfficeCard office={office} readMoreLabel={offices.readMoreLabel} />
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <p className="mx-auto mt-10 max-w-3xl text-center text-lead font-bold text-primary">
           {offices.closing}

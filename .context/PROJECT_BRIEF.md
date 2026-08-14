@@ -1,8 +1,8 @@
 # Project Brief
 
-Goal       : Public landing page telling the initiative's story and closing with a join CTA
-Stack      : Vite 8 + React 19 + Tailwind 4 (JS/JSX, no TypeScript)
-Pages      : One page, anchored sections (hero, about, vision/mission, goals, what-we-do, offices, future, join)
+Goal       : Public site telling the initiative's story and closing with a join CTA
+Stack      : Vite 8 + React 19 + Tailwind 4 + React Router 7 (JS/JSX, no TypeScript)
+Pages      : "/" anchored landing (hero, about, vision/mission, goals, what-we-do, offices, future, join) + "/offices/:id" per-office pages + "*" not-found (Netlify SPA redirect)
 Users      : Omdurman community, potential volunteers, cultural audience
 Theme      : Dark navy vignette (deep blue `#0B357C` center -> navy `#02102E` edges, white ink, white CTA pills)
 Auth       : None (L1 Public)

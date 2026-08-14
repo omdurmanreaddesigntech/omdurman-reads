@@ -2,11 +2,11 @@
  * WhatWeDo
  *
  * Purpose:
- * Presents the initiative's activity areas ("ماذا نفعل؟") as a responsive
+ * Presents the initiative's activity areas ("ما نقدمه") as a responsive
  * card grid, introduced by a short statement.
  *
  * Why it exists:
- * Answers "ماذا نفعل؟" in the narrative flow  -  turning the initiative's
+ * Answers "ما نقدمه" in the narrative flow  -  turning the initiative's
  * idea into concrete, joinable work areas.
  *
  * Used by:
@@ -16,12 +16,30 @@
  * Reads `initiative.whatWeDo` (src/data/initiative.json): an intro line and
  * the items[] rendered through WhatWeDoCard.
  */
+import { useEffect, useState } from 'react'
 import initiative from '../data/initiative.json'
 import SectionHeading from './SectionHeading'
 import WhatWeDoCard from './WhatWeDoCard'
 
 export default function WhatWeDo() {
   const { whatWeDo } = initiative
+  const [pinnedId, setPinnedId] = useState(null)
+
+  // Touch-only pinning: a tap pins a card's hover look and stays; only a tap
+  // outside the cards unpins it (tapping the same card again does nothing).
+  // Pinning is exclusive - activating a card deactivates the rest.
+  useEffect(() => {
+    const handlePointerDown = (event) => {
+      if (
+        window.matchMedia('(hover: none)').matches &&
+        !event.target.closest('[data-wwd-card]')
+      ) {
+        setPinnedId(null)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [])
 
   return (
     <section id="what-we-do" className="section-dvh py-section bg-muted-surface">
@@ -53,7 +71,12 @@ export default function WhatWeDo() {
                 : 'lg:col-span-2'
             return (
               <li key={item.id} className={`h-full ${span}`}>
-                <WhatWeDoCard item={item} variant={variant} />
+                <WhatWeDoCard
+                  item={item}
+                  variant={variant}
+                  pinned={item.id === pinnedId}
+                  onActivate={() => setPinnedId(item.id)}
+                />
               </li>
             )
           })}

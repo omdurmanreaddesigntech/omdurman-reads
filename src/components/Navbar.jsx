@@ -25,6 +25,15 @@
  * here so the 3:2 JPEG stays compact in the fixed bar; BrandLogo frames it
  * in a white chip so the two-tone banner stays legible on the dark bar.
  *
+ * Routing (see App.jsx):
+ * Nav items are Router links of the form "/#<id>" so they work from any
+ * route: from the landing page they keep the current scroll behavior, and
+ * from a detail page (e.g. /offices/:id) they return home and scroll to the
+ * section (ScrollManager in App.jsx does the scrolling). The brand links to
+ * "/". The scroll-spy only makes sense on the landing page (sections only
+ * exist there), so it is gated on `pathname === "/"` and resets the active
+ * item on detail pages.
+ *
  * Accessibility:
  * The mobile toggle is a real button (keyboard operable) with
  * aria-expanded/aria-controls; the panel closes on Escape, on an outside
@@ -37,6 +46,7 @@
  * (active link, WCAG 3.2.3).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import initiative from '../data/initiative.json'
 import BrandLogo from './BrandLogo'
 import JoinButton from './JoinButton'
@@ -49,6 +59,12 @@ export default function Navbar() {
   const [activeId, setActiveId] = useState('top')
   const toggleRef = useRef(null)
   const headerRef = useRef(null)
+  const { pathname } = useLocation()
+  const isHome = pathname === '/'
+  // The active nav item is only meaningful on the landing page. Deriving it
+  // here (instead of resetting state in an effect) keeps the spy state
+  // untouched while away, and detail pages simply show the "الرئيسية" item.
+  const shownActiveId = isHome ? activeId : 'top'
 
   // Transparent header over the hero turns into a frosted glass bar once the
   // page scrolls. Setting the same boolean is a no-op render, so the passive
@@ -107,8 +123,12 @@ export default function Navbar() {
   // active color. `top` has no real section (it is the page wrapper), so it
   // is the default until a section's top crosses a probe line 40% down the
   // viewport. Tops are measured with getBoundingClientRect so offsets stay
-  // correct regardless of wrapper ancestors (Reveal).
+  // correct regardless of wrapper ancestors (Reveal). The spy only runs on
+  // the landing page: detail pages have no sections, so there is nothing to
+  // spy on and `shownActiveId` falls back to "top" (the brand item).
   useEffect(() => {
+    if (!isHome) return undefined
+
     const sections = navigation
       .map((item) => document.getElementById(item.id))
       .filter(Boolean)
@@ -130,7 +150,7 @@ export default function Navbar() {
       window.removeEventListener('scroll', updateActive)
       window.removeEventListener('resize', updateActive)
     }
-  }, [])
+  }, [isHome])
 
   return (
     <header
@@ -141,37 +161,37 @@ export default function Navbar() {
         aria-label="التنقل الرئيسي"
         className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3"
       >
-        <a
-          href="#top"
+        <Link
+          to="/"
           className="flex items-center text-h3 font-bold text-foreground transition-colors hover:text-primary"
         >
           <BrandLogo className="h-10 w-auto" />
-        </a>
+        </Link>
 
         {/* Desktop navigation */}
         <ul className="hidden items-center gap-7 lg:flex">
           {navigation.map((item) => (
             <li key={item.id}>
-              <a
-                href={`#${item.id}`}
-                aria-current={activeId === item.id ? 'true' : undefined}
+              <Link
+                to={`/#${item.id}`}
+                aria-current={shownActiveId === item.id ? 'true' : undefined}
                 className={`text-sm font-medium transition-colors hover:text-primary ${
-                  activeId === item.id ? 'text-primary' : 'text-muted-ink'
+                  shownActiveId === item.id ? 'text-primary' : 'text-muted-ink'
                 }`}
               >
                 {item.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
 
         {/* Desktop CTA: scrolls to the join section (WhatsApp link pending). */}
-        <a
-          href="#join"
+        <Link
+          to="/#join"
           className="btn-primary hidden h-10 px-5 text-sm lg:inline-flex"
         >
           {initiative.hero.ctaLabel}
-        </a>
+        </Link>
 
         {/* Mobile menu toggle */}
         <button
@@ -237,16 +257,16 @@ export default function Navbar() {
                     className="btn-primary w-full"
                   />
                 ) : (
-                  <a
-                    href={`#${item.id}`}
+                  <Link
+                    to={`/#${item.id}`}
                     onClick={closeMenu}
-                    aria-current={activeId === item.id ? 'true' : undefined}
+                    aria-current={shownActiveId === item.id ? 'true' : undefined}
                     className={`block rounded-card px-3 py-3 text-base font-medium transition-colors hover:bg-muted-surface ${
-                      activeId === item.id ? 'text-primary' : 'text-foreground'
+                      shownActiveId === item.id ? 'text-primary' : 'text-foreground'
                     }`}
                   >
                     {item.label}
-                  </a>
+                  </Link>
                 )}
               </li>
             ))}

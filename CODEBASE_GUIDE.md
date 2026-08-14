@@ -15,18 +15,23 @@ section (repo docs convention, AGENTS.md).
 **ملخص:** صفحة هبوط عامة ثنائية الاتجاه (عربي RTL) لمبادرة مجتمعية في
 أمدرمان. بنية Vite + React 19 + Tailwind v4 بلغة JavaScript فقط، بدون
 نوع TypeScript. كل المحتوى في ملفات `src/data/*.json`، والروابط والهوية
-في `src/config/site.js`. صفحة واحدة بأقسام مُثبتة تُنشر على Netlify.
+في `src/config/site.js`. صفحة رئيسية بأقسام مُثبتة + صفحات مكاتب فرعية
+بمسارات حقيقية، تُنشر على Netlify.
 
-A single-page, Arabic-first (RTL) public landing page for a community
-reading initiative in Omdurman. The site is intentionally small in scope
+A multi-view, Arabic-first (RTL) public site for a community reading
+initiative in Omdurman: the landing page tells the story, and each office
+card opens its own detail page. The site is intentionally small in scope
 and excellent in execution (.design-lock.md, global navy system).
 
 - Stack: Vite (v8.2.1), React 19, Tailwind CSS v4 (via the
-  `@tailwindcss/vite` plugin), ESLint flat config, JavaScript only.
+  `@tailwindcss/vite` plugin), React Router v7, ESLint flat config,
+  JavaScript only.
 - Package manager: npm. Node `>=20` (`package.json` engines, `.nvmrc`).
-- Entry: `index.html` -> `src/main.jsx` -> `src/App.jsx`.
-- Rendering: static client-side SPA; no router, no server, no state
+- Entry: `index.html` -> `src/main.jsx` (BrowserRouter) -> `src/App.jsx`.
+- Rendering: static client-side SPA (React Router); no server, no state
   library, no tests. State is local `useState` in two components only.
+- Routing: `/` (landing), `/offices/:officeId` (detail), `*` (not-found);
+  Netlify SPA redirect serves deep links.
 - Content: three JSON files under `src/data/`. Identity/links/contact:
   `src/config/site.js`. Design tokens: `src/index.css` `@theme`.
 - Deploy: Netlify (`netlify.toml`, `public/_headers`, `dist/` publish).
@@ -36,22 +41,29 @@ and excellent in execution (.design-lock.md, global navy system).
 ## 2. Architecture map - خريطة البنية المعمارية
 
 **ملخص:** التدفق خطي: من `index.html` إلى `main.jsx` (تحميل الخطوط
-وأنماط CSS ثم `App`)، و`App` يركّب الأقسام بالترتيب السردي، وكل قسم يقرأ
-شريحة بياناته من ملفات JSON مباشرة (لا تمرير خصائص بين الأقسام). قاعدة
-ذهبية: المحتوى في البيانات، والروابط في الإعدادات، والألوان في الرموز.
+وأنماط CSS ثم `App` داخل `BrowserRouter`)، و`App` يحدد المسارات: `/` يركّب
+الأقسام بالترتيب السردي، و`/offices/:officeId` يركّب صفحة المكتب، وأي مسار
+آخر يعرض صفحة غير موجودة. كل قسم يقرأ شريحة بياناته من ملفات JSON مباشرة
+(لا تمرير خصائص بين الأقسام). قاعدة ذهبية: المحتوى في البيانات، والروابط
+في الإعدادات، والألوان في الرموز.
 
 ```
 index.html (lang=ar dir=rtl, JSON-LD, noindex-free head)
-  -> src/main.jsx
+  -> src/main.jsx            (BrowserRouter wraps App)
        -> src/fonts.js          preload 400/700 woff2 (?url hashed)
        -> @fontsource/...400/500/700.css  font-face declarations
        -> src/index.css         @theme tokens + base + components
-       -> src/App.jsx           compose page (skip link, Navbar, main, Footer)
-            -> Navbar           (stateful: isScrolled, isMenuOpen, activeId)
-            -> Hero             (single h1; 3 area chips; CTAs)
-            -> 7x <Reveal>      (IntersectionObserver fade+lift)
-                 About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
-            -> Footer           (chips pipeline from site.js)
+       -> src/App.jsx           shared shell (skip link, Navbar, ScrollManager,
+                                main + <Routes>, Footer)
+            Routes:
+            - "/"                   LandingPage
+                 Navbar           (stateful: isScrolled, isMenuOpen, activeId)
+                 Hero             (single h1; 3 area chips; CTAs)
+                 7x <Reveal>      (IntersectionObserver fade+lift)
+                     About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
+            - "/offices/:officeId"  OfficeDetail (reads offices.json by id)
+            - "*"                   NotFound
+            Footer               (chips pipeline from site.js)
 ```
 
 Layers (in dependency order):
@@ -63,9 +75,13 @@ Layers (in dependency order):
 3. Design layer - `src/index.css` (`@theme` tokens, `@utility` helpers,
    `@layer` base/components, reveal + stagger motion).
 4. Component layer - `src/components/*.jsx` (self-contained sections and
-   shared pieces) and `src/App.jsx` as the only composition root.
+   shared pieces) and `src/App.jsx` as the only composition/routing root.
 5. Fonts layer - `src/fonts.js` + self-hosted @fontsource arabic subsets.
-6. Entry - `src/main.jsx` + `index.html` + `public/` (favicon, _headers).
+6. Routing layer - `react-router-dom` v7 (`BrowserRouter` in `src/main.jsx`,
+   `<Routes>` in `App.jsx`). In-site section links are Router `<Link to="/#id">`
+   so they work from any route; `ScrollManager` (App.jsx) scrolls to the hash
+   target or back to the top. Netlify rewrites unknown paths to `index.html`.
+7. Entry - `src/main.jsx` + `index.html` + `public/` (favicon, _headers).
 
 The separation rule (AGENTS.md): content ONLY in `src/data/*.json`, links
 and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
@@ -87,7 +103,7 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `vite.config.js` | Vite plugins: react + tailwindcss; no extra Rollup input |
 | `eslint.config.js` | Flat config; `no-unused-vars` ignores `^[A-Z_]` components |
 | `package.json` | Scripts (dev/build/lint/preview), `engines >=20` |
-| `netlify.toml` | Build `npm run build`, publish `dist` |
+| `netlify.toml` | Build `npm run build`, publish `dist`; `[[redirects]] /* -> /index.html 200` (SPA fallback for `/offices/*`) |
 | `.nvmrc` | Node 20 |
 | `public/_headers` | CSP, security headers, immutable `/assets/*` cache |
 | `public/favicon.svg` | Branded navy book favicon |
@@ -102,14 +118,15 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 
 | Path | Role |
 |---|---|
-| `src/main.jsx` | Entry: fonts, CSS, mount `<App/>` in StrictMode |
+| `src/main.jsx` | Entry: fonts, CSS, mount `<App/>` in StrictMode inside `<BrowserRouter>` |
 | `src/fonts.js` | Injects preload links for the two hero-critical woff2 weights |
 | `src/index.css` | Design tokens + Tailwind layers + reveal/stagger motion |
-| `src/App.jsx` | Page composition root; skip link; narrative order; Reveal wraps |
+| `src/App.jsx` | Routing root: shared shell + `<Routes>` (`/` landing, `/offices/:officeId`, legal pages from `legal.json`, `*`); `ScrollManager`; skip link |
 | `src/config/site.js` | `siteConfig`, `brandAssets`, `isWhatsappAvailable()` |
-| `src/data/initiative.json` | name, tagline, navigation, hero, about, vision, mission, whatWeDo, future, join |
+| `src/data/initiative.json` | name, descriptor, copyright, tagline, navigation, hero, about, vision, mission, whatWeDo, future, join |
 | `src/data/goals.json` | Goals section: `{ title, items[] }` |
-| `src/data/offices.json` | Offices section: `{ title, intro[], closing, items[] }` |
+| `src/data/offices.json` | Offices section + detail pages: `{ title, intro[], closing, readMoreLabel, detailLabels, items[] }`; each item has `id` (detail slug), `name`, `description`, `icon`, `details[]`, `leaders[]` |
+| `src/data/legal.json` | Legal/footer pages: `{ title, backLabel, pages[] }`; each page has `id`, `path` (route slug), `label`, `description`, `intro`, `sections[]` (heading + paragraphs[]). Provisional copy (see section 18) |
 | `src/data/contentStatus.js` | Dev-only content manifest (never imported; see section 18) |
 | `src/components/Navbar.jsx` | Fixed header, scrolled glass state, mobile menu (only stateful section) |
 | `src/components/Hero.jsx` | h1, description, 3 area chips, primary + secondary CTA |
@@ -117,10 +134,12 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `src/components/Vision.jsx` | رؤيتنا/رسالتنا quiet editorial columns, no accent kickers (owner-selected 31) |
 | `src/components/Goals.jsx` + `GoalCard.jsx` | 6 quiet cards, hairline border, no numbers (owner-selected 06) |
 | `src/components/WhatWeDo.jsx` + `WhatWeDoCard.jsx` | Bento grid of 6 activity areas |
-| `src/components/Offices.jsx` + `OfficeCard.jsx` | 6 office cards; confirmed leadership only |
+| `src/components/Offices.jsx` + `OfficeCard.jsx` | 6 office cards; confirmed leadership only; "اقرأ المزيد" links to detail page |
+| `src/components/OfficeDetail.jsx` | `/offices/:officeId` page: name, description, optional `details[]`, confirmed leadership, prev/next nav, not-found state; sets per-office title/meta |
+| `src/components/LegalPage.jsx` | Legal pages `/privacy`, `/terms`, `/ip`, `/legal` (paths from `legal.json`): label, intro, sections; not-found state; sets per-page title/meta |
 | `src/components/Future.jsx` | إلى أين نتجه؟ forward direction |
 | `src/components/JoinUs.jsx` | Conversion climax; primary WhatsApp CTA |
-| `src/components/Footer.jsx` | Brand, nav, social/contact chips, copyright |
+| `src/components/Footer.jsx` | Minimal footer (owner-refined 06): copyright line + legal links row (`legal.json`); logo and quick nav removed per owner request |
 | `src/components/JoinButton.jsx` | CTA with placeholder-when-no-WhatsApp logic |
 | `src/components/Reveal.jsx` | IntersectionObserver fade+lift wrapper |
 | `src/components/SectionHeading.jsx` | h2 shared by content sections (accent rule removed per owner request) |
@@ -140,7 +159,9 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 
 ```
 App.jsx
-  -> Navbar -> BrandLogo, initiative.json
+  -> ScrollManager (useLocation) - scroll-to-hash / scroll-to-top
+  -> Routes: LandingPage, OfficeDetail, NotFound
+  -> Navbar -> BrandLogo, JoinButton, initiative.json, react-router (Link/useLocation)
   -> Hero -> Icon, JoinButton, initiative.json
   -> Reveal (x7) wrapping: About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
      About      -> SectionHeading, initiative.json
@@ -150,10 +171,12 @@ App.jsx
      WhatWeDo   -> SectionHeading, WhatWeDoCard, initiative.json
        WhatWeDoCard -> Icon
      Offices    -> SectionHeading, OfficeCard, offices.json
-       OfficeCard -> (props only: office, index)
+       OfficeCard -> react-router (Link), offices.json (id for the detail route)
+     OfficeDetail -> react-router (Link/useParams), offices.json, initiative.json
+     LegalPage   -> react-router (Link), legal.json, initiative.json
      Future     -> SectionHeading, initiative.json
      JoinUs     -> SectionHeading, JoinButton, initiative.json
-  -> Footer -> BrandLogo, initiative.json, site.js
+  -> Footer -> BrandLogo, initiative.json, legal.json, site.js, react-router (Link)
        JoinButton -> site.js (isWhatsappAvailable, siteConfig)
 ```
 
@@ -167,10 +190,12 @@ App.jsx
 | Vision | initiative.json | `vision.*`, `mission.*` |
 | Goals | goals.json | `title`, `items[]` |
 | WhatWeDo | initiative.json | `whatWeDo.title/intro/items[]` (bento grid is position-based and assumes exactly 6 items: index 0 = lead `lg:col-span-4`, indexes 1-4 = `lg:col-span-2`, last = full-width `lg:col-span-6`; a 7th item would leave holes in the `lg:grid-cols-6` grid) |
-| Offices | offices.json | `title`, `intro[]`, `closing`, `items[]` |
+| Offices | offices.json | `title`, `intro[]`, `closing`, `readMoreLabel`, `items[]` |
+| OfficeDetail | offices.json + initiative.json | `items[]` (find by `id`), `detailLabels`, `name`, `description`, `details[]`, `leaders[]`, `initiative.name` |
+| LegalPage | legal.json + initiative.json | `pages[]` (find by `id`), `backLabel`, `label`, `description`, `intro`, `sections[]`, `initiative.name` |
 | Future | initiative.json | `future.*` |
 | JoinUs | initiative.json | `join.*` |
-| Footer | initiative.json + site.js | `name`, `tagline`, `descriptor`, `navigation[]`, `siteConfig.*` |
+| Footer | initiative.json + legal.json | `copyright`, `legal.pages[]` (label + path) |
 | JoinButton | site.js | `isWhatsappAvailable()`, `siteConfig.whatsappCommunityUrl` |
 | BrandLogo | site.js + initiative.json | `brandAssets.logo`, `name` |
 
@@ -182,11 +207,11 @@ App.jsx
 | `SectionHeading` | Vision, Goals, WhatWeDo, Offices, Future, JoinUs | consistent h2 (accent rule removed per owner request) |
 | `JoinButton` | Hero, JoinUs | placeholder vs real WhatsApp link |
 | `BrandLogo` | Navbar, Footer | logo or typographic fallback |
-| `Icon` | Hero, WhatWeDoCard | inline SVG by key, book fallback |
+| `Icon` | Hero, WhatWeDoCard, NotFound | inline SVG by key, book fallback |
 
-Note: `Icon` is not used by Navbar, Offices, or the goal cards; those use
-Latin numerals and text instead. The 6 `whatWeDo.items[].icon` keys map
-1:1 to the `icons` map keys.
+Note: `Icon` is not used by Navbar, Offices (section), the office detail
+pages, or the goal cards; the 6 `whatWeDo.items[].icon` keys map 1:1 to
+the `icons` map keys.
 
 ---
 
@@ -208,11 +233,16 @@ React lifecycle hooks by component:
 
 - `Navbar`: `useState` (`isMenuOpen`, `isScrolled`, `activeId`), `useRef`
   (`toggleRef`, `headerRef`), `useCallback` (`closeMenu`), `useEffect`
-  (scroll + resize for glass & scroll-spy, Escape listener, outside
-  `pointerdown` listener). Cleanup removes all listeners.
+  (scroll + resize for glass & scroll-spy (landing only), Escape listener,
+  outside `pointerdown` listener). Cleanup removes all listeners. Uses
+  `useLocation` to gate the scroll-spy on `/`.
 - `Reveal`: `useRef` (node), `useState` (`visible`), `useEffect`
   (IntersectionObserver; `observer.disconnect()` after first reveal and on
   unmount).
+- `OfficeDetail`: `useParams` (office id), `useEffect` (sets per-office
+  `document.title` + meta description, restores the site title on unmount).
+- `ScrollManager` (App.jsx): `useLocation` + `useEffect` - scrolls to the
+  hash target after a hash navigation, otherwise back to the top.
 - No context, no memo, no custom hooks, no `useReducer`.
 
 Module-scope constants (computed once, static config): `navigation`
@@ -223,9 +253,10 @@ Module-scope constants (computed once, static config): `navigation`
 
 ## 6. Feature flows - تدفقات الميزات
 
-**ملخص:** سبعة تدفقات رئيسية: الإقلاع، القائمة المتنقلة، تصلّب الشريط
+**ملخص:** ثمانية تدفقات رئيسية: الإقلاع، القائمة المتنقلة، تصلّب الشريط
 عند التمرير، الظهور عند التمرير، زر الانضمام (حتى توفر رابط واتساب)،
-رموز التذييل (تظهر فقط عند توفر قيمة)، والتنقل عبر الروابط المثبتة.
+رموز التذييل (تظهر فقط عند توفر قيمة)، التنقل عبر الروابط، وصفحة مكتب
+فرعية (التوجيه).
 
 ### 6.1 Startup flow
 `index.html` -> browser parses (RTL/Arabic) -> `main.jsx` imports
@@ -272,14 +303,14 @@ card grids (`Goals`, `WhatWeDo`, `Offices`) use `.stagger > li` delays
 
 ### 6.5 Join CTA gating
 `JoinButton` calls `isWhatsappAvailable()`. Empty config -> disabled
-`<button>` with `قريباً` pill (visible, focusable, never navigates).
-Configured URL -> real `<a>` with `target=_blank` + `noopener noreferrer`.
+`<button>` (visible, focusable, never navigates); the "قريباً" pill was
+removed 2026-08-13 per owner request. Configured URL -> real `<a>` with
+`target=_blank` + `noopener noreferrer`.
 Consumers: Hero, JoinUs, and the Navbar mobile menu join item (a primary
 `btn-primary` full-width button; Navbar passes `closeMenu` as `onClick` so
-the panel closes when the WhatsApp link opens). The Navbar desktop CTA is
-still a plain anchor scroll to `#join`.
-Same component used in Hero and JoinUs; the Navbar desktop CTA is a plain
-`<a href="#join">` (anchor scroll, not a WhatsApp link).
+the panel closes when the WhatsApp link opens). The Navbar desktop CTA is a
+Router `<Link to="/#join">` (navigates home and scrolls to the join
+section).
 
 ### 6.6 Footer chips
 `socialLinks` (facebook/instagram, solid fills, `_blank`) and
@@ -290,9 +321,25 @@ URL. `target`/`rel` are set only for external (non-prefixed) links.
 
 ### 6.7 Anchor navigation
 `navigation[]` ids match section ids (`about`, `vision`, `goals`,
-`what-we-do`, `offices`, `future`, `join`) plus `top`. All nav links are
-hash anchors; `scroll-behavior: smooth` is set on `html` in the base layer
-and disabled under reduced motion. The skip link jumps to `#main`.
+`what-we-do`, `offices`, `future`, `join`) plus `top`. Navbar, Footer, and
+the Hero secondary CTA render these as Router `<Link to="/#<id>">`, so a
+click works from any route: on the landing page it scrolls to the section;
+from a detail page it first navigates home, then `ScrollManager` (App.jsx)
+scrolls to the target element. `scroll-behavior: smooth` is set on `html`
+in the base layer and disabled under reduced motion. The skip link jumps to
+`#main`.
+
+### 6.8 Office detail page (routing)
+The office card's "اقرأ المزيد" is a `<Link to="/offices/<office.id>">`.
+`App.jsx` routes `/offices/:officeId` to `OfficeDetail`, which finds the
+office in `offices.json` by `:officeId`. Found: it renders the office name,
+description, optional `details[]`, confirmed `leaders[]`, and prev/next
+links built from the data order; a `useEffect` sets `document.title` and the
+meta description to the office. Not found (unknown id): the page stays on
+the URL and renders the `detailLabels` not-found state with a link back to
+`/#offices`  -  it never invents an office. `ScrollManager` scrolls to the
+top on entry; the Navbar scroll-spy runs only on `/`. On Netlify the SPA
+redirect (`/* -> /index.html 200`) serves the shell for deep links.
 
 ---
 
@@ -302,7 +349,7 @@ and disabled under reduced motion. The skip link jumps to `#main`.
 لذا هذا القسم هو المرجع. مبدأ: أي تغيير في المحتوى = تعديل ملف واحد،
 بدون أي تعديل على المكونات.
 
-### 7.1 `src/data/initiative.json` (106 lines)
+### 7.1 `src/data/initiative.json` (110 lines)
 
 ```jsonc
 {
@@ -320,9 +367,9 @@ and disabled under reduced motion. The skip link jumps to `#main`.
   },
   "future": { "title", "paragraphs[]" },
   "join": {
-    "title", "lines[]", "opening", "body", "closing",
-    "ctaLabel", "unavailableLabel"          // unavailableLabel currently unused by JoinUs (see 13.2)
-  }
+    "title", "lines[]", "opening", "body", "closing", "ctaLabel"
+  },
+  "notFound": { "title", "body", "ctaLabel" }  // generic 404 copy (App.jsx NotFound)
 }
 ```
 
@@ -335,30 +382,47 @@ and disabled under reduced motion. The skip link jumps to `#main`.
 }
 ```
 
-### 7.3 `src/data/offices.json` (57 lines)
+### 7.3 `src/data/offices.json` (180 lines)
 
 ```jsonc
 {
   "title": "مكاتبنا",
   "intro": [ "..." ],            // paragraphs before the grid
   "closing": "أن نجعل القراءة...",
+  "readMoreLabel": "اقرأ المزيد",           // "اقرأ المزيد" link text (cards)
+  "detailLabels": {              // OfficeDetail UI chrome (never hardcoded)
+    "backToOffices", "leadership", "previousOffice",
+    "nextOffice", "notFoundTitle", "notFoundBody", "browseOffices"
+  },
   "items": [{
-    "id", "name", "description",
+    "id",                        // detail-page slug -> /offices/<id>
+    "name", "description",
+    "details": [                 // detail-page blocks; official copy for finance + tech-design
+      { "type": "paragraph", "text": "..." },
+      { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
+      { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
+    ],                           // empty [] for offices whose copy is not yet supplied
     "leaders": [{ "name", "role" }]   // empty [] = unconfirmed, renders name-only
   }]                                // 6 offices
 }
 ```
 
 Rules: `leaders` must be an array (may be empty). Office ids: executive,
-finance, membership, tech-design, media, libraries. Current verified
-leadership: tech-design (آسيا عبد الباقي / رئيس المكتب، معاذ الدليل / نائب
-رئيس المكتب). مظفر متوكل is NOT the current head and must not be added.
+finance, membership, tech-design, media, libraries. Verified leadership:
+tech-design (آسيا عبد الباقي / رئيس المكتب، معاذ الدليل / نائب رئيس
+المكتب) and finance (فاطمة سيف / المدير). مظفر متوكل is NOT the current
+head and must not be added. Display name of the tech-design office is
+**مكتب التصميم والتقنية** (renamed per official copy 2026-08-13). Blocks:
+document numbering ("1.") is stripped at data entry and the list markup
+provides it; paragraph text is rendered verbatim (`whitespace-pre-line`,
+so embedded line breaks survive). Never paraphrase or restructure the
+official copy in `details[]`.
 
 ### 7.4 `src/data/contentStatus.js`
 Dev-only manifest, one entry per pending item with a status
 (`CLIENT_REQUIRED` / `PROVISIONAL` / `NONE_PROVIDED`). **Never imported**
 by any component, so it never reaches the bundle. README handoff checklist
-mirrors it (15 items). Full ledger in section 18.
+mirrors it (16 items). Full ledger in section 18.
 
 ---
 
@@ -467,6 +531,17 @@ Edit `offices.json.items[].leaders` with `{ "name", "role" }`. Only
 officially confirmed names. Empty array renders name-only. The header on
 `OfficeCard` documents this.
 
+### Add per-office detail-page copy
+Edit `offices.json.items[].details` with structured blocks
+(`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
+the `/offices/<id>` page (OfficeDetail). Official client copy already
+exists for finance + tech-design (verbatim, never paraphrase). Copy for the
+other offices must come from the initiative; empty `[]` renders the
+description-only page  -  never invent it. To reorder offices or change a
+detail-page slug, edit the `items[]` order / `id` values -
+`OfficeDetail`'s prev/next navigation and `OfficeCard`'s link derive from
+them automatically.
+
 ### Wire up WhatsApp / socials / contact
 Edit `src/config/site.js`. Set `whatsappCommunityUrl` and the CTA becomes a
 live link everywhere with zero component changes. Social/contact chips
@@ -537,10 +612,9 @@ zone was deleted - see section 17).
    in the build (verified: `dist/` lists a single `index.html`). The owner
    reviewed them and the files were deleted 2026-08-13; section 17 records
    which variants won (J5 / 02 / 31 / 06).
-2. **`join.unavailableLabel` is unused.** `JoinUs.jsx:43` passes only
-   `label`; `JoinButton.jsx:25` falls back to its default `'قريباً'`, which
-   happens to match the JSON value. AUDIT-PLAN F5 remains open. Either wire
-   the prop or drop the JSON key; not done here.
+2. **`join.unavailableLabel` is unused.** RESOLVED 2026-08-13: the "قريباً"
+   badge was removed from the disabled placeholder (owner request) and the
+   JSON key was dropped. AUDIT-PLAN F5 closed.
 3. **Text-prefix list keys.** `paragraph.slice(0, 24)` keys in
    About.jsx:32, Vision.jsx:55, Offices.jsx:40, Future.jsx:33,
    JoinUs.jsx:36. Two paragraphs sharing a 24-char prefix would collide;
@@ -652,10 +726,14 @@ links.
 
 ## 17. Demo / throwaway zone - المنطقة التجريبية
 
-**STATUS (2026-08-13): DELETED pre-ship.** The four `*-demo.html` entries
-and the four `src/*-gallery.jsx` files were deleted per owner approval;
-nothing in the build referenced them. This section is retained as a
-historical record of the layout decisions (winner noted in each block).
+**STATUS (2026-08-13): DELETED pre-ship, re-opened, then re-deleted.**
+The four `*-demo.html` entries and the four `src/*-gallery.jsx` files were
+deleted per owner approval; nothing in the build referenced them. Three
+further galleries (footer, JoinUs, Future) were created the same day and
+then deleted again after the owner decided to keep the current designs
+(footer kept as refined; JoinUs spacing tightened). This section is
+retained as a historical record of the layout decisions (winner noted in
+each block).
 
 **ملخص (historical):** كانت ملفات مخصصة لاستعراض بدائل التصميم، تعمل
 على الخادم المطور فقط ولا تُبنى في `dist/`.
@@ -728,22 +806,64 @@ historical record of the layout decisions (winner noted in each block).
   `goals.json` intro line, grid mt-10 (WhatWeDo rhythm), max-w-6xl. Apply
   future picks to
   `Goals.jsx`/`GoalCard.jsx` and mark `SELECTED` in the gallery header here.
+- `offices-demo.html`: dev-only HTML entry (`noindex`), loads
+  `src/offices-gallery.jsx`.
+- `src/offices-gallery.jsx`: renders 18 Offices layout variants (01-18)
+  from the SAME data as the production Offices (offices.json `title`,
+  `intro`, `closing`, `items[]`). Direction (2026-08-13, after the owner
+  removed the card numbers): 01 Quiet cards, 02 Registry, 03 Leadership,
+  04 Icon-led, 05 Tinted (the then-current card, numbers removed),
+  06 Three-column, 07 Org chart (executive office leads, branches below),
+  08 Editorial, 09 Accordion, 10 People, 11 Staircase, 12 Corner-mark,
+  13 Oversize, 14 Feature+list, 15 Snap scroll, 16 Alcoves,
+  17 Roster table, 18 Role chips. One h2 (offices.title) per variant, h3
+  per office name. Offices whose leaders are unconfirmed render name-only
+  -  nothing is invented. A fixed top bar jumps between frames; each frame
+  is a min-h-dvh strip with a corner label.
+  Status: the owner selected **07 - Org chart** (2026-08-13); it is now the
+  production `Offices.jsx` + `OfficeCard.jsx`. The lead node is the first
+  data item (المكتب التنفيذي); a pure-CSS spine (two hairline drops + a
+  horizontal rail) connects it to a two-column grid of branch cards, the
+  last branch spanning both columns. Cards are hairline (border-border-
+  soft, bg-card, no shadow at rest), centered, numbers removed; the lead
+  card keeps its leader list dense (no hairline), branches separate
+  leaders with a hairline rule.
 - Pre-ship action DONE (2026-08-13): deleted `hero-demo.html`,
   `src/hero-gallery.jsx`, `about-demo.html`, `src/about-gallery.jsx`,
   `vision-demo.html`, `src/vision-gallery.jsx`, `goals-demo.html`,
-  `src/goals-gallery.jsx` (nothing else referenced them).
+  `src/goals-gallery.jsx` (nothing else referenced them). The offices
+  gallery (`offices-demo.html` + `src/offices-gallery.jsx`) was deleted
+  pre-ship the same day after the owner picked 07.
 - Anti-slop state: the About, Vision, and Goals galleries are CLEAN (3-col
   layouts avoided / switched to equal flex or 2-col grids); the hero
   gallery intentionally triggers `EQUAL_3_COL` (2 hits) because some hero
   variants ARE 3-column grids by design. Documented exception, dev-only
   reference, deleted pre-ship. Production code stays CLEAN apart from the
   signed-off header `GLASS_BLUR` exception.
+- `footer-demo.html` + `src/footer-gallery.jsx` + `vite.footer-demo.config.mjs`
+  (DELETED 2026-08-13): 10 footer variants (01-10) from the same data as
+  production. **06 - Compact bottom bar SELECTED** and applied to
+  `src/components/Footer.jsx` with the legal links row (سياسة الخصوصية /
+  الشروط والأحكام العامة / الملكية الفكرية / المسؤولية القانونية) pointing
+  at the placeholder legal pages (`src/data/legal.json` +
+  `src/components/LegalPage.jsx`, routed in App.jsx). Owner-refined: the
+  logo and quick-navigation links were removed, leaving the copyright line
+  + legal links row. The demo files were then deleted.
+- `joinus-demo.html` + `src/joinus-gallery.jsx` (DELETED 2026-08-13): 8
+  variants (01-08) of the join section "مكانك معانا" from the same data as
+  production. No variant selected: the owner chose to keep the current
+  design, so no production change beyond the spacing tightening below.
+  The demo files were deleted.
+- `future-demo.html` + `src/future-gallery.jsx` (DELETED 2026-08-13): 8
+  variants (01-08) of the forward section "إلى أين نتجه؟" from the same
+  data as production. No variant selected: the owner chose to keep the
+  current design. The demo files were deleted.
 
 ---
 
 ## 18. Content status ledger - سجل حالة المحتوى
 
-**ملخص:** 15 بنداً في انتظار العميل، تطابق `contentStatus.js` وقائمة
+**ملخص:** 17 بنداً في انتظار العميل، تطابق `contentStatus.js` وقائمة
 README. الاستبدال دائماً في ملف بيانات/إعداد واحد دون تعديل المكونات.
 
 | # | Item | Status | Replace at |
@@ -758,15 +878,19 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
-| 12 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
-| 13 | English name | NOT CONFIRMED | docs + config later |
-| 14 | Contact email | CLIENT_REQUIRED | `siteConfig.contact.email` |
-| 15 | Contact phone | CLIENT_REQUIRED | `siteConfig.contact.phone` |
+| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
+| 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
+| 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
+| 14 | English name | NOT CONFIRMED | docs + config later |
+| 15 | Contact email | CLIENT_REQUIRED | `siteConfig.contact.email` |
+| 16 | Contact phone | CLIENT_REQUIRED | `siteConfig.contact.phone` |
+| 17 | Legal-page copy (privacy / terms / IP / liability) | PROVISIONAL | `src/data/legal.json` (official text replaces the placeholder wording) |
 
 Verified leadership (do not change without client word): tech-design office
-آسيا عبد الباقي (رئيس المكتب) + معاذ الدليل (نائب رئيس المكتب). مظفر متوكل
-is NOT the current head.
+آسيا عبد الباقي (رئيس المكتب) + معاذ الدليل (نائب رئيس المكتب); finance
+office فاطمة سيف (المدير). Office display name: مكتب التصميم والتقنية
+(renamed from المكتب التقني والتصميم per official copy 2026-08-13). مظفر
+متوكل is NOT the current head.
 
 ---
 

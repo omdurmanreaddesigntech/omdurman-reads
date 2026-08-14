@@ -176,7 +176,7 @@ For each: severity, finding, location, resolution.
 | F2 | LOW | Vision titles duplicated (hardcoded) while `initiative.json` carries `vision.title` / `mission.title` | `Vision.jsx:28-29` | Read titles from data; delete hardcoded copies |
 | F3 | MEDIUM | Escape closes mobile menu; focus not restored to toggle; panel unmounts -> focus to `<body>` (WCAG 2.1.1 / 2.4.3) | `Navbar.jsx:36-43` | Restore focus to toggle on close |
 | F4 | LOW | Copyright suffix "مبادرة مجتمعية تطوعية" hardcoded | `Footer.jsx:91` | DECIDED (B1): move to `initiative.json.descriptor`, footer renders `{name} - {descriptor}` |
-| F5 | INFO | "قريباً" duplicated: default prop + `join.unavailableLabel` | `JoinButton.jsx:25`, `JoinUs.jsx` | Verify callers pass the JSON value; default acceptable fallback |
+| F5 | INFO | "قريباً" duplicated: default prop + `join.unavailableLabel` | `JoinButton.jsx:25`, `JoinUs.jsx` | RESOLVED 2026-08-13: badge + JSON key removed (owner request); button is a plain disabled placeholder |
 | F6 | INFO | Social labels "فيسبوك/إنستغرام" hardcoded - accepted as icon-map aria labels, not initiative content | `Footer.jsx:33-36` | Keep; documented accepted |
 | F7 | LOW | No Amiri font preload (hero LCP font); hashed names make static preload fragile | `index.html` | DECIDED (D): defer preload until deployment provider exists; documented in report |
 | F8 | INFO | No `og:image` / `twitter:card` / `apple-touch-icon`; `og:image` needs official logo/photography | `index.html:11-19` | Leave as CLIENT_REQUIRED gaps; no invented image |

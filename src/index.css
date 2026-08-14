@@ -71,11 +71,25 @@
 
   /* Vertical rhythm between sections */
   --spacing-section: clamp(3rem, 10vw, 6rem);
+  /* Tight variant for the join section (owner-approved 2026-08-13) */
+  --spacing-section-tight: clamp(2rem, 6vw, 4rem);
+  /* Even tighter top only for the future section (owner-approved 2026-08-13) */
+  --spacing-section-tight-top: clamp(1.25rem, 3vw, 2rem);
 }
 
 /* Section vertical padding: generous, fluid, mobile-first. */
 @utility py-section {
   padding-block: var(--spacing-section);
+}
+
+/* Section vertical padding, tight variant (used by the join section). */
+@utility py-section-tight {
+  padding-block: var(--spacing-section-tight);
+}
+
+/* Top-only tight variant (used by the future section). */
+@utility pt-section-tight {
+  padding-top: var(--spacing-section-tight-top);
 }
 
 /*
@@ -89,6 +103,18 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+/*
+ * Full-viewport section, top-justified: content sits right under the top
+ * padding instead of being centered (used by the future section, where the
+ * owner asked to reduce the top space - 2026-08-13).
+ */
+@utility section-dvh-top {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 
 @layer base {

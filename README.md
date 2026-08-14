@@ -8,7 +8,10 @@
 
 ## Purpose
 
-This repository contains the **public landing page** for the initiative. It is a single-page, Arabic-first (RTL), static website that tells the initiative's story and ends with a join call to action.
+This repository contains the **public website** for the initiative: an
+Arabic-first (RTL) landing page that tells the initiative's story and ends
+with a join call to action, plus a per-office detail page (`/offices/:id`)
+opened from each office card. It is a static, React Router SPA.
 
 The project is intentionally a simple product with professional engineering: content is separated from UI, every component owns one responsibility, and future replacements (logo, WhatsApp link, social URLs, verified content) are designed to touch one obvious file.
 
@@ -17,10 +20,11 @@ The project is intentionally a simple product with professional engineering: con
 - [React 19](https://react.dev/) - UI library (JavaScript/JSX, no TypeScript)
 - [Vite 8](https://vite.dev/) - build tool and dev server
 - [Tailwind CSS 4](https://tailwindcss.com/) - styling via the `@tailwindcss/vite` plugin; design tokens live in `src/index.css` (`@theme`)
+- [React Router 7](https://reactrouter.com/) - client-side routing (`/`, `/offices/:officeId`, `*`; Netlify rewrites unknown paths to `index.html`)
 - [ESLint](https://eslint.org/) - linting (flat config)
 - Fonts self-hosted via `@fontsource` - **IBM Plex Sans Arabic** (400/500/700, Arabic subset only), preloaded in `src/fonts.js`
 
-No router, no state-management library, no icon library, no CSS framework beyond Tailwind. The site renders entirely from local JSON data.
+No state-management library, no icon library, no CSS framework beyond Tailwind. The site renders entirely from local JSON data.
 
 ## Development
 
@@ -42,8 +46,10 @@ The output is a standard `dist/` folder. Deploy target: **Netlify** -
 `netlify.toml` (build `npm run build`, publish `dist`) plus `.nvmrc`
 (Node 20) and `public/_headers` (CSP, security headers, immutable caching
 for `/assets/*`). Netlify applies `_headers` automatically when it is in
-the publish root; Vite copies it from `public/`. HSTS intentionally has no
-`preload` directive until a production domain is confirmed.
+the publish root; Vite copies it from `public/`. A `[[redirects]]` rule
+rewrites unknown paths (`/offices/*`, any deep link) to `index.html` so
+client-side routing resolves. HSTS intentionally has no `preload` directive
+until a production domain is confirmed.
 
 ## Project structure
 
@@ -58,10 +64,11 @@ src/
 │   ├── Vision.jsx          #   رؤيتنا / رسالتنا
 │   ├── Goals.jsx           #   أهدافنا
 │   ├── GoalCard.jsx
-│   ├── WhatWeDo.jsx        #   ماذا نفعل؟
+│   ├── WhatWeDo.jsx        #   ما نقدمه
 │   ├── WhatWeDoCard.jsx
-│   ├── Offices.jsx         #   مكاتبنا
+│   ├── Offices.jsx         #   مكاتبنا (org chart)
 │   ├── OfficeCard.jsx
+│   ├── OfficeDetail.jsx    #   /offices/:id page (driven by offices.json)
 │   ├── Future.jsx          #   إلى أين نتجه؟
 │   ├── JoinUs.jsx          #   مكانك معانا / CTA
 │   ├── Footer.jsx
@@ -72,17 +79,17 @@ src/
 ├── data/                   # content source of truth (JSON)
 │   ├── initiative.json     #   name, descriptor, tagline, nav, hero, about, vision, mission, whatWeDo, future, join
 │   ├── goals.json          #   أهدافنا: { title, items[] } (proposed wording, see below)
-│   ├── offices.json        #   مكاتبنا: intro, closing, offices + confirmed leaders
+│   ├── offices.json        #   مكاتبنا: intro, closing, offices + leaders, detail copy + labels
 │   └── contentStatus.js    #   internal manifest of client-required content (never imported)
-├── App.jsx                 # page composition (narrative order)
-├── main.jsx                # React entry + @fontsource imports
+├── App.jsx                 # routing root: shared shell + <Routes> (/ , /offices/:id, *)
+├── main.jsx                # React entry + @fontsource imports + BrowserRouter
 ├── fonts.js                # runtime preload of the two critical woff2 weights
 └── index.css               # design tokens, base styles, component classes
 public/
 ├── _headers               # Netlify CSP / security / cache headers
 ├── assets/logo/            # drop the official logo SVG here
 └── favicon.svg             # temporary brand favicon (navy placeholder)
-netlify.toml                # Netlify build config (publish dist)
+netlify.toml                # Netlify build config + SPA redirect (/* -> index.html)
 .nvmrc                      # pins Node 20 for Netlify builds
 ```
 
@@ -98,6 +105,7 @@ Change **content only** in these files - never in components:
 | Initiative descriptor (e.g. "مبادرة مجتمعية تطوعية") | `src/data/initiative.json` -> `descriptor` |
 | Goals | `src/data/goals.json` |
 | Offices + leadership | `src/data/offices.json` |
+| Office detail-page copy (per-office `details[]`) | `src/data/offices.json` -> `items[].details` (official for finance + tech-design; others empty) |
 | WhatsApp community link | `src/config/site.js` -> `siteConfig.whatsappCommunityUrl` |
 | Facebook / Instagram URLs | `src/config/site.js` -> `siteConfig.social` |
 | Contact email / phone | `src/config/site.js` -> `siteConfig.contact` (footer chips appear when set) |
@@ -129,7 +137,10 @@ no component rewrite should be needed.
 - [ ] Approved mission wording -> `src/data/initiative.json` -> `mission.paragraphs` (current copy is provisional)
 - [ ] Approved goals wording -> `src/data/goals.json` -> `items` (current copy is provisional)
 - [ ] Approved activity-areas wording -> `src/data/initiative.json` -> `whatWeDo.items` (current copy is provisional)
+- [ ] Per-office detail-page copy -> `src/data/offices.json` -> `items[].details` (official copy supplied for finance + tech-design; the other four offices show description-only until supplied)
 - [ ] Official slogan/tagline -> `src/data/initiative.json` -> `tagline` (current line is proposed, not approved)
+- [ ] Footer layout decision -> **done: minimal footer** (copyright + legal links; logo and quick nav removed per owner request, 2026-08-13) applied to `src/components/Footer.jsx`; gallery files deleted pre-ship
+- [ ] Official legal copy (privacy / terms / IP / liability) -> `src/data/legal.json` -> pages `/privacy`, `/terms`, `/ip`, `/legal` (current copy is provisional placeholder text, must be replaced with the initiative's official wording before the site is promoted)
 - [ ] Verified achievements -> new data + section ONLY after verified numbers exist (never invent volunteer/library/book/event counts)
 - [ ] Production domain -> enables canonical URL, `og:url`, and sitemap later (TBD, do not assume one)
 - [ ] Official English name/transliteration -> README + metadata (currently "Omdurman Taqra" is dev-only, NOT confirmed)
@@ -176,7 +187,7 @@ The goals wording in `src/data/goals.json` is proposed content awaiting final le
 
 ## Possible future enhancements
 
-- Scroll-spy active nav state (IntersectionObserver) - intentionally skipped in v1 to keep the page lightweight.
+- Per-office detail pages could gain a lightbox/photography section when official images exist (currently text + confirmed leadership only).
 - Dark mode - light-only in v1.
 - OG image, canonical URL, and sitemap - blocked on the production domain (CLIENT_REQUIRED).
 - Twitter card + apple-touch-icon - blocked on the official logo (CLIENT_REQUIRED).
