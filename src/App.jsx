@@ -37,8 +37,8 @@
  * past the sticky navbar straight to the main content. The not-found page
  * is a normal <main> so it participates in the same navigation flow.
  */
-import { useEffect } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import About from './components/About'
@@ -48,13 +48,20 @@ import WhatWeDo from './components/WhatWeDo'
 import Offices from './components/Offices'
 import Future from './components/Future'
 import JoinUs from './components/JoinUs'
-import OfficeDetail from './components/OfficeDetail'
-import LegalPage from './components/LegalPage'
 import Footer from './components/Footer'
 import Reveal from './components/Reveal'
-import initiative from './data/initiative.json'
+import BackToTop from './components/BackToTop'
+import NotFound from './components/NotFound'
+import ErrorBoundary from './components/ErrorBoundary'
 import legal from './data/legal.json'
-import Icon from './components/icons'
+
+// Detail pages are not needed for the landing page's first paint, so they
+// are split into their own chunks (see the build output: index + separate
+// office/legal bundles). Their JSON and component code then load only when
+// a visitor actually opens an office or legal page, and cache separately
+// from the shell.
+const OfficeDetail = lazy(() => import('./components/OfficeDetail'))
+const LegalPage = lazy(() => import('./components/LegalPage'))
 
 /**
  * ScrollManager
@@ -88,21 +95,38 @@ function ScrollManager() {
   return null
 }
 
-function NotFound() {
+/**
+ * PageFallback
+ *
+ * Purpose:
+ * Shown while a lazily-imported page chunk (office detail, legal) loads on
+ * first navigation. Same full-height rhythm as a real page so there is no
+ * layout jump, and a screen-reader announcement via role="status".
+ */
+function PageFallback() {
   return (
-    <section className="section-dvh pt-16">
-      <div className="container-page flex flex-col items-center justify-center py-section text-center">
-        <span className="inline-flex h-16 w-16 items-center justify-center rounded-card bg-primary/10 text-primary ring-1 ring-primary/10">
-          <Icon name="book" className="h-8 w-8" />
-        </span>
-        <h1 className="mt-5 text-h2 font-bold text-foreground">{initiative.notFound.title}</h1>
-        <p className="mx-auto mt-4 max-w-xl text-lg text-foreground/80">{initiative.notFound.body}</p>
-        <Link to="/" className="btn-secondary mt-8">
-          {initiative.notFound.ctaLabel}
-        </Link>
+    <div className="section-dvh pt-16" role="status" aria-busy="true">
+      <div className="container-page flex items-center justify-center py-section">
+        <span className="sr-only">جارٍ تحميل الصفحة</span>
       </div>
-    </section>
+    </div>
   )
+}
+
+/**
+ * PageErrorBoundary
+ *
+ * Purpose:
+ * Route-keyed wrapper around the lazily-loaded page area so a render error
+ * (or a failed lazy-chunk load) shows the generic Arabic fallback instead of
+ * a blank screen, and recovers the moment the visitor navigates. Keying by
+ * pathname resets the boundary on every route change - one broken page never
+ * traps the visitor. Navbar/Footer live outside this boundary on purpose,
+ * so the visitor can always navigate away.
+ */
+function PageErrorBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
 }
 
 /** The landing page: Hero stays visible, the rest reveals on scroll. */
@@ -151,19 +175,24 @@ export default function App() {
       <ScrollManager />
 
       <main id="main">
-        <Routes>
-          <Route index element={<LandingPage />} />
-          <Route path="offices/:officeId" element={<OfficeDetail />} />
-          {/* Legal/footer pages: paths come from legal.json so adding a
-           * page (or changing its slug) touches data, not routing. */}
-          {legal.pages.map((page) => (
-            <Route key={page.id} path={page.path} element={<LegalPage pageId={page.id} />} />
-          ))}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <PageErrorBoundary>
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route index element={<LandingPage />} />
+              <Route path="offices/:officeId" element={<OfficeDetail />} />
+              {/* Legal/footer pages: paths come from legal.json so adding a
+               * page (or changing its slug) touches data, not routing. */}
+              {legal.pages.map((page) => (
+                <Route key={page.id} path={page.path} element={<LegalPage pageId={page.id} />} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
       </main>
 
       <Footer />
+      <BackToTop />
     </div>
   )
 }

@@ -28,8 +28,8 @@
  */
 export default function GoalCard({ goal }) {
   return (
-    <article className="flex w-full flex-col items-center justify-center rounded-card border border-border-soft bg-card p-5 text-center transition-all duration-300 ease-out hover:-translate-y-1 hover:border-accent/60 hover:shadow-card md:p-6">
-      <h3 className="text-h3 font-bold text-foreground">{goal.title}</h3>
+    <article className="flex w-full flex-col items-center justify-center rounded-card border border-border-soft bg-card p-5 text-center transition-[translate,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-accent/60 hover:shadow-card md:p-6">
+      <h3 className="text-h3 font-bold text-heading">{goal.title}</h3>
       <p className="mt-2 text-foreground/75">{goal.description}</p>
     </article>
   )

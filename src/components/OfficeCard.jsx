@@ -2,24 +2,28 @@
  * OfficeCard
  *
  * Purpose:
- * Presents one initiative office in the org-chart format: the office name,
- * an optional description, a "اقرأ المزيد" link to the office's own page,
- * and the office's confirmed leadership.
+ * Presents one initiative office as a compact card: the office name, an
+ * optional description paragraph, and a "اقرأ المزيد" link to the office's
+ * own page. Leadership and the official office copy are NOT on the card  -
+ * they live on the office's detail page (OfficeDetail.jsx) so the grid
+ * stays quiet and every card is identical (owner request 2026-08-14).
  *
  * Why it exists:
- * Office information is repeated across the six offices, so the card keeps
+ * Office information is repeated across the nine offices, so the card keeps
  * the structure consistent and prevents duplicated JSX.
  *
  * Used by:
- * Offices.jsx (renders the lead office with `variant="lead"` and the
- * branch offices with the default `variant="branch"`)
+ * Offices.jsx (renders every office as the same card; the head office -
+ * المكتب التنفيذي - additionally passes `isHead` so its border uses the
+ * accent hairline and it reads as the head of all the offices)
  *
  * Data:
- * Receives one office object ({ id, name, description, leaders[] }), the
- * shared `readMoreLabel`, and an optional `variant`. `description` and
- * `leaders` are intentionally optional: leadership is only partially
- * confirmed, and unconfirmed names are never invented  -  empty fields
- * simply render nothing.
+ * Receives one office object ({ id, name, description }) and the shared
+ * `readMoreLabel`. `description` is intentionally optional: offices whose
+ * copy is not yet supplied render name-only. `leaders` is not read here
+ * at all - the detail page owns that information. The optional boolean
+ * `isHead` switches the card border from the quiet hairline to the accent
+ * hairline so the head office is unmistakable.
  *
  * Read more (owner request 2026-08-13):
  * The "اقرأ المزيد" affordance is a real Router link to
@@ -27,26 +31,24 @@
  * so the destination is never guessed. The old dead `readMoreUrl` field
  * was removed from offices.json with the routing work.
  *
- * Style (owner-selected 2026-08-13, "07 - Org chart"):
- * A quiet hairline card on the navy field. The lead card centers its
- * content and keeps a tight leader list with no separator (the tree's top
- * node), while branch cards separate confirmed leadership with a hairline
- * rule. No numbers (removed per owner request 2026-08-13), no shadow at
- * rest  -  the tree structure carries the hierarchy.
+ * Style:
+ * A quiet hairline card on the navy field. Content is centered: the name,
+ * then the description paragraph, then the read-more link. No numbers, no
+ * shadow at rest, no leader list. On hover the card lifts 4px, the border
+ * tints to accent, and the card shadow fades in - the same quiet hover
+ * language as GoalCard and WhatWeDoCard, with the same 300ms ease-out
+ * transition (reduced motion is handled globally in index.css).
  */
 import { Link } from 'react-router-dom'
 
-export default function OfficeCard({ office, readMoreLabel, variant = 'branch' }) {
-  const hasLeaders = office.leaders.length > 0
-  const isLead = variant === 'lead'
-
+export default function OfficeCard({ office, readMoreLabel, isHead = false }) {
   return (
     <article
-      className={`flex h-full flex-col items-center rounded-card border border-border-soft bg-card p-6 text-center ${
-        isLead ? 'mx-auto max-w-2xl' : ''
+      className={`flex h-full flex-col items-center rounded-card bg-card p-6 text-center transition-[translate,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-card ${
+        isHead ? 'border border-accent/50 hover:border-accent' : 'border border-border-soft hover:border-accent/60'
       }`}
     >
-      <h3 className="text-h3 font-bold text-foreground">{office.name}</h3>
+      <h3 className="text-h3 font-bold text-heading">{office.name}</h3>
 
       {office.description && <p className="mt-3 text-foreground/80">{office.description}</p>}
 
@@ -69,23 +71,6 @@ export default function OfficeCard({ office, readMoreLabel, variant = 'branch' }
           <path d="M15 6l-6 6 6 6" />
         </svg>
       </Link>
-
-      {hasLeaders && (
-        <ul
-          className={
-            isLead
-              ? 'mt-3 space-y-1'
-              : 'mt-5 w-full space-y-3 border-t border-border-soft pt-4'
-          }
-        >
-          {office.leaders.map((leader) => (
-            <li key={leader.name}>
-              <span className="font-bold text-foreground">{leader.name}</span>
-              <span className="ms-2 text-sm text-muted-ink">{leader.role}</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </article>
   )
 }

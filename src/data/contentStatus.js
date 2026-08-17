@@ -23,7 +23,7 @@
  */
 export const contentStatus = {
   whatsappCommunityUrl: 'CLIENT_REQUIRED',
-  logo: 'CLIENT_REQUIRED',
+  logo: 'PROVIDED',
   facebookUrl: 'CLIENT_REQUIRED',
   instagramUrl: 'CLIENT_REQUIRED',
   contactEmail: 'CLIENT_REQUIRED',

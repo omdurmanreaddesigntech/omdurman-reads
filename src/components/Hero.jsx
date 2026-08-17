@@ -3,24 +3,24 @@
  *
  * Purpose:
  * The first visual introduction to the initiative: tagline, name, one-line
- * description, the initiative's three core work areas, and two calls to
- * action over a soft decorative backdrop with a color accent in one corner.
+ * description, and the initiative's three core work areas over a soft
+ * decorative backdrop with a color accent in one corner.
  *
  * Why it exists:
  * The hero establishes the single h1 of the page and sets the narrative
  * tone before any content section. It summarizes what the initiative is
  * (headline + description) and what it does (the three core areas) so a
  * first-time visitor gets orientation before reading the full sections.
- * The primary CTA invites joining; the secondary CTA ("تعرّف على
- * المبادرة") scrolls to the About section so a visitor who is not ready
- * to act can keep reading.
+ * The join CTA is visible here and in the mobile/tablet menu, and hidden on
+ * desktop (`lg:hidden` - owner request 2026-08-15), so desktop keeps a
+ * pure introduction while phones/tablets always have a join path.
  *
  * Layout:
  * Owner-selected variant "J5 - Corner blocks" from the hero layout gallery
  * (dev-only gallery deleted pre-ship 2026-08-13), modified per owner: the
- * top-start primary block
- * and the emphasis line were removed, leaving the accent-tinted block in
- * the bottom-end corner to anchor the centered statement. The section is
+ * top-start block and the emphasis line were removed, and the bottom-end
+ * corner block was removed too per owner request (2026-08-14), leaving the
+ * centered statement over the ambient glow backdrop. The section is
  * `100dvh` tall (`section-dvh`) with `pt-16` so the fixed navbar overlays
  * empty space and the content keeps clearance below it.
  *
@@ -34,10 +34,8 @@
  *
  * Important behavior:
  * Decorative shapes are aria-hidden and pointer-events-none so they never
- * interfere with focus or screen readers. The two CTAs stack full-width
- * on small screens and sit side-by-side from the sm breakpoint.
+ * interfere with focus or screen readers.
  */
-import { Link } from 'react-router-dom'
 import initiative from '../data/initiative.json'
 import Icon from './icons'
 import JoinButton from './JoinButton'
@@ -59,25 +57,18 @@ export default function Hero() {
         <div className="absolute -end-24 bottom-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
-      {/* J5 corner block: accent-tinted in the bottom-end corner (the
-       * top-start primary block was removed per owner request). Rounded
-       * corner mirrors per direction (RTL/LTR); decorative, so it is
-       * aria-hidden and click-transparent. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 end-0 h-48 w-48 rtl:rounded-tr-[2.5rem] ltr:rounded-tl-[2.5rem] bg-accent/15"
-      />
-
       <div className="container-page relative flex flex-col items-center py-10 text-center">
-        <h1 className="mt-3 text-hero font-bold text-foreground">
+        <h1 className="mt-1 text-hero font-bold text-heading sm:mt-3">
           {initiative.hero.headline}
         </h1>
-        <p className="mt-6 max-w-2xl text-lead text-muted-ink">{initiative.hero.description}</p>
+        <p className="mt-3 max-w-2xl text-lead text-muted-ink sm:mt-6">{initiative.hero.description}</p>
         <p className="mt-4 text-sm font-bold text-primary">{initiative.tagline}</p>
 
         {/* Core areas: the three things the initiative does, straight from
-         * data. Decorative icons carry no meaning beyond the visible labels. */}
-        <ul className="mt-8 flex flex-wrap items-center justify-center gap-4">
+         * data. Decorative icons carry no meaning beyond the visible labels.
+         * Mobile = one chip per row, centered (owner request 2026-08-15);
+         * sm+ = one wrapping flex row. */}
+        <ul className="mt-8 grid grid-cols-1 justify-items-center gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
           {heroAreas.map((area) => (
             <li
               key={area.id}
@@ -89,19 +80,12 @@ export default function Hero() {
           ))}
         </ul>
 
-        {/* Primary + secondary CTAs: stack full-width on small screens, sit side-by-side from sm up. */}
-        <div className="mt-8 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <JoinButton
-            label={initiative.hero.ctaLabel}
-            className="btn-primary w-full sm:w-auto"
-          />
-          <Link
-            to="/#about"
-            className="btn-secondary w-full sm:w-auto"
-          >
-            {initiative.hero.secondaryCtaLabel}
-          </Link>
-        </div>
+        {/* Join CTA: shown on mobile and tablet only (`lg:hidden`); desktop
+         * keeps the hero as a pure introduction (owner request 2026-08-15). */}
+        <JoinButton
+          label={initiative.hero.ctaLabel}
+          className="btn-primary mt-8 w-full sm:w-auto lg:hidden"
+        />
       </div>
     </section>
   )

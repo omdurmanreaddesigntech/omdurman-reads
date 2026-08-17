@@ -16,8 +16,34 @@
       property="og:description"
       content="مبادرة مجتمعية تطوعية تسعى إلى إحياء ثقافة القراءة وتعزيز حضور الكتاب والمعرفة والثقافة في مجتمع أمدرمان."
     />
-    <meta name="theme-color" content="#0B357C" />
+    <!-- Social share preview (public/og-image.png, 1200x630, brand tokens).
+         og:url is intentionally omitted: the production domain is
+         CLIENT_REQUIRED - never invent a URL. -->
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="أمدرمان تقرأ - مبادرة للقراءة والثقافة في أمدرمان" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="أمدرمان تقرأ" />
+    <meta
+      name="twitter:description"
+      content="مبادرة مجتمعية تطوعية تسعى إلى إحياء ثقافة القراءة وتعزيز حضور الكتاب والمعرفة والثقافة في مجتمع أمدرمان."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+    <!-- id is used by useTheme.js and the boot script to sync the browser
+         chrome color with the active theme (#0B357C navy / #FDFDFF paper). -->
+    <meta id="theme-color" name="theme-color" content="#0B357C" />
     <title>أمدرمان تقرأ | مبادرة للقراءة والثقافة في أمدرمان</title>
+
+    <!--
+      Theme boot script (NO-FOUC). Reads the persisted theme choice before
+      first paint so a returning "light" visitor never sees a navy flash,
+      and syncs the browser-chrome color. MUST stay on this exact single
+      line: the Content-Security-Policy in public/_headers pins a sha256
+      hash of its bytes - any edit here (or there) must be applied to BOTH
+      files together or the script is blocked and the flash returns.
+    -->
+    <script>(function(){try{if(localStorage.getItem('omdurman-reads-theme')==='light'){document.documentElement.dataset.theme='light';var m=document.getElementById('theme-color');if(m)m.setAttribute('content','#FDFDFF')}}catch(e){}})();</script>
 
     <!--
       Site-name structured data. No URL yet: the production domain is

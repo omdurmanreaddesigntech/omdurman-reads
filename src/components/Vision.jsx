@@ -47,7 +47,7 @@ export default function Vision() {
         <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-2 md:gap-16 lg:gap-24">
           {[vision, mission].map((block) => (
             <div key={block.title}>
-              <h2 className="text-h2 font-bold">{block.title}</h2>
+              <h2 className="text-h2 font-bold text-heading">{block.title}</h2>
               <p className="mt-4 text-lead font-bold">{block.paragraphs[0]}</p>
               <div className="mt-4 space-y-3 text-foreground/75">
                 {block.paragraphs.slice(1).map((paragraph) => (

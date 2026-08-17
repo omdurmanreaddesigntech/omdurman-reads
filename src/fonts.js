@@ -14,8 +14,8 @@
  * Used by:
  * main.jsx (imported once at startup).
  */
-import bodyFontUrl from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2?url'
-import displayFontUrl from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2?url'
+import bodyFontUrl from '@fontsource/cairo/files/cairo-arabic-400-normal.woff2?url'
+import displayFontUrl from '@fontsource/cairo/files/cairo-arabic-700-normal.woff2?url'
 
 // Only the hero-critical weights are preloaded. The 500 face (nav, badges)
 // is imported by main.jsx for its font-face declaration but not preloaded:

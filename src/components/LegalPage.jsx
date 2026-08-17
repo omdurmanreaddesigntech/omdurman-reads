@@ -75,7 +75,7 @@ export default function LegalPage({ pageId }) {
     return (
       <section className="section-dvh pt-16">
         <div className="container-page flex flex-col items-center justify-center py-section text-center">
-          <h1 className="text-h2 font-bold text-foreground">{initiative.notFound.title}</h1>
+          <h1 className="text-h2 font-bold text-heading">{initiative.notFound.title}</h1>
           <p className="mx-auto mt-4 max-w-xl text-lg text-foreground/80">
             {initiative.notFound.body}
           </p>
@@ -99,13 +99,13 @@ export default function LegalPage({ pageId }) {
         </Link>
 
         <div className="mx-auto mt-8 w-full max-w-3xl">
-          <h1 className="text-h2 font-bold text-foreground">{page.label}</h1>
+          <h1 className="text-h2 font-bold text-heading">{page.label}</h1>
           <p className="mt-4 max-w-2xl text-lead text-foreground/85">{page.intro}</p>
 
           <div className="mt-10 space-y-10">
             {page.sections.map((section) => (
               <section key={section.heading}>
-                <h2 className="text-h3 font-bold text-foreground">{section.heading}</h2>
+                <h2 className="text-h3 font-bold text-heading">{section.heading}</h2>
                 {section.paragraphs.map((paragraph) => (
                   <p
                     key={paragraph.slice(0, 24)}

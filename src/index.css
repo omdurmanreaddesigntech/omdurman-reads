@@ -21,7 +21,7 @@
  *   blue) so sections keep their quiet rhythm without leaving the dark.
  * - The official logo (JPEG) renders in the header and footer brand slots.
  *
- * Type: IBM Plex Sans Arabic everywhere - display headings in 700, body in
+ * Type: Cairo everywhere - display headings in 700, body in
  * 400/500/700. Self-hosted via @fontsource (imports + preload live in
  * main.jsx / src/fonts.js).
  */
@@ -46,10 +46,14 @@
   --color-panel: #0b357c;
   --color-border-soft: rgb(255 255 255 / 0.14);
   --color-ring: #ffffff;
+  /* Section/page headings: a blue-tinted tone in both themes (light blue
+   * on the navy field, the brand blue on paper) so headers carry the
+   * identity color instead of plain ink. */
+  --color-heading: #c4d5f5;
 
   /* Typography */
-  --font-display: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Cairo", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Cairo", "Segoe UI", system-ui, sans-serif;
 
   /* Fluid type scale: base = 375px, grows with viewport, no breakpoints */
   --text-hero: clamp(2rem, 8vw, 3.5rem);
@@ -65,6 +69,27 @@
   --radius-card: 0.75rem;
   --radius-pill: 9999px;
 
+  /*
+   * Logo chip tokens: the official logo is an opaque two-tone navy/white
+   * JPEG that must always sit on a white chip (design-lock). The chip fill
+   * is theme-invariant (white in BOTH themes - primary turns navy in the
+   * light theme, so `bg-primary` would swallow the logo's navy zones); the
+   * chip ring is theme-aware so the chip stays separated from its surface.
+   */
+  --color-logo-chip: #ffffff;
+  --color-logo-ring: rgb(255 255 255 / 0.2);
+
+  /*
+   * About's focal panel is theme-INVARIANT: a deep-blue slab with white
+   * text in BOTH themes (it is the page's deliberate inverted spotlight,
+   * so it stays deep even on the paper-white theme). This must NOT be
+   * overridden in the light block - `--color-panel` alone is theme-aware
+   * because the body vignette needs a light center tone. The matching
+   * ink role `on-panel-deep` is white in both themes for the same reason.
+   */
+  --color-panel-deep: #0b357c;
+  --color-on-panel-deep: #ffffff;
+
   /* One deep navy card shadow: soft black drop lifts cards off the
      vignette (a teal tint would be invisible on the dark field) */
   --shadow-card: 0 10px 30px -12px rgb(0 0 0 / 0.55);
@@ -75,6 +100,68 @@
   --spacing-section-tight: clamp(2rem, 6vw, 4rem);
   /* Even tighter top only for the future section (owner-approved 2026-08-13) */
   --spacing-section-tight-top: clamp(1.25rem, 3vw, 2rem);
+}
+
+/*
+ * Light ("paper white") theme - owner-approved 2026-08-14.
+ *
+ * The theme toggle is implemented purely as a CSS-variable override, so no
+ * component owns a color. This block is UNLAYERED: Tailwind v4 emits the
+ * @theme variables inside a cascade layer, and unlayered rules beat layered
+ * ones regardless of specificity, so these values win over the :root
+ * defaults whenever <html data-theme="light"> is present. The brand navy is
+ * kept as the accent: CTAs become navy pills with paper-white text
+ * (~9.9:1), ink is deep navy (~16.5:1 on paper), secondary text stays AA
+ * (>=7.2:1 on paper, >=5.8:1 on the light bands). color-scheme keeps native
+ * widgets (scrollbars, selection, default controls) matching the theme.
+ */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-foreground: #0a1b3f;
+  --color-primary: #0b357c;
+  --color-primary-hover: #0f4aa8;
+  --color-accent: #0b357c;
+  --color-muted-ink: #43537c;
+  --color-muted-surface: #f0f2f8;
+  --color-card: #f6f8fc;
+  --color-panel: #edf3fb;
+  --color-border-soft: rgb(10 27 63 / 0.14);
+  --color-ring: #0b357c;
+  --color-heading: #0b357c;
+  --color-logo-ring: rgb(10 27 63 / 0.16);
+  --shadow-card: 0 12px 32px -14px rgb(10 27 63 / 0.16);
+}
+
+/*
+ * Theme-change transition (View Transition API, Chrome/Edge).
+ * The old page simply fades out; the NEW page lifts in from below so no gap
+ * ever exposes the transition backdrop (a lift on the old snapshot would).
+ * Both snapshots stay opaque. useTheme.js skips the API entirely under
+ * prefers-reduced-motion or when unsupported, so these rules are inert then.
+ */
+::view-transition-old(root) {
+  animation: theme-fade-out 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+::view-transition-new(root) {
+  animation: theme-fade-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes theme-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes theme-fade-in {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/*
+ * Contingency for the body vignette: `background-attachment: fixed` can
+ * glitch inside a View Transition snapshot. While a theme change animates,
+ * the vignette scrolls for ~350ms instead (imperceptible), then returns.
+ */
+html.theme-transitioning body {
+  background-attachment: scroll;
 }
 
 /* Section vertical padding: generous, fluid, mobile-first. */
@@ -120,6 +207,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
@@ -138,8 +226,8 @@
     font-family: var(--font-body);
     line-height: 1.75;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
-
   h1,
   h2,
   h3,
@@ -205,8 +293,41 @@
   }
 
   /*
+   * Active nav-link underline: fills from right to left (RTL-aware).
+   * Used by: Navbar.jsx desktop nav links.
+   * Scoped to nav > ul to target only the desktop nav bar (the mobile
+   * dropdown panel lives outside <nav> in the DOM). The ::after sits on
+   * ALL desktop links at scaleX(0) and transitions to scaleX(1) when
+   * aria-current is set by the scroll-spy; both directions animate via
+   * transition. Reduced-motion is handled by the wildcard rule later
+   * in this file.
+   */
+  nav > ul a {
+    position: relative;
+  }
+  nav > ul a::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: -2px;
+    width: 100%;
+    height: 2px;
+    background-color: var(--color-primary);
+    border-radius: 1px;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  nav > ul a[aria-current]::after {
+    transform: scaleX(1);
+  }
+
+  /*
    * Secondary call-to-action link.
-   * Used by: Hero.jsx ("تعرّف على المبادرة" → #about).
+   * Used by: LegalPage.jsx (not-found "back home"), OfficeDetail.jsx
+   * (not-found "browse offices"). The Hero's "تعرّف على المبادرة"
+   * secondary CTA was removed per owner request 2026-08-14, but the class
+   * stays for the remaining quiet outline links.
    * A quiet outline button that complements the primary CTA without
    * competing with it; same pill geometry, secondary emphasis.
    */
@@ -306,5 +427,25 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Mobile: every section is always fully visible - the scroll-reveal and
+ * stagger are skipped on phones (owner request 2026-08-15). On small
+ * screens the fade-in start state (opacity 0) reads as "missing" content,
+ * so sections render plain and scroll like a normal page.
+ */
+@media (max-width: 767px) {
+  .reveal,
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .stagger > li {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0ms !important;
   }
 }

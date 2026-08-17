@@ -56,7 +56,7 @@ export default function WhatWeDoCard({ item, variant = 'regular', pinned = false
     <article
       data-wwd-card
       onClick={handleTap}
-      className={`group h-full rounded-card bg-card p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:ring-1 hover:ring-accent/20 active:-translate-y-1 active:ring-1 active:ring-accent/20 ${cardState} ${
+      className={`group h-full rounded-card bg-card p-6 shadow-card transition-[translate,box-shadow,ring-width,ring-color] duration-300 hover:-translate-y-1 hover:ring-1 hover:ring-accent/20 active:-translate-y-1 active:ring-1 active:ring-accent/20 ${cardState} ${
         isFull ? 'flex flex-col items-center text-center' : 'text-center md:text-start'
       } ${isLead ? 'md:flex md:items-start md:gap-6 md:p-8' : ''}`}
     >
@@ -66,7 +66,7 @@ export default function WhatWeDoCard({ item, variant = 'regular', pinned = false
         <Icon name={item.icon} className={size.glyph} />
       </span>
       <div className={`w-full ${size.text}`}>
-        <h3 className={`mt-4 font-bold text-foreground ${size.heading}`}>{item.title}</h3>
+        <h3 className={`mt-4 font-bold text-heading ${size.heading}`}>{item.title}</h3>
         <p className="mt-3 text-foreground/80">{item.description}</p>
       </div>
     </article>

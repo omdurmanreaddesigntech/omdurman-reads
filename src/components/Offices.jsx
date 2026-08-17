@@ -22,17 +22,20 @@
  * detail-page slug), `name`, `description`, structured `details[]` blocks
  * for the detail page (official client copy for finance + tech-design;
  * empty `[]` for the others until supplied), and confirmed `leaders[]`.
- * The first item (المكتب التنفيذي) is the lead node of the chart; the
- * rest are its branches. The branch order is the data order  -  no office
- * structure is invented. The "اقرأ المزيد" link routes to
- * /offices/<office.id> (see OfficeCard.jsx / OfficeDetail.jsx).
+ * The first item (المكتب التنفيذي) is the head of the initiative and
+ * renders on its own centered row; the remaining offices form the branch
+ * grid. The "اقرأ المزيد" link routes to /offices/<office.id> (see
+ * OfficeCard.jsx / OfficeDetail.jsx).
  *
- * Layout (owner-selected 2026-08-13, "07 - Org chart"):
- * A quiet organizational tree. The executive office is a centered lead
- * card, then a pure-CSS spine (vertical drop, horizontal rail, second
- * drop) connects it to a two-column grid of branch cards; the last branch
- * spans both columns to close the tree symmetrically. Selected from the
- * Offices layout gallery (dev-only gallery deleted pre-ship 2026-08-13).
+ * Layout:
+ * The head office (المكتب التنفيذي) sits alone on its own row, centered
+ * and wider than a grid card (owner request 2026-08-14), then the branch
+ * offices fill a responsive grid: 1 card per row on mobile, 2 from the md
+ * breakpoint (tablet), 3 from the lg breakpoint (desktop). On desktop the
+ * grid runs 6 tracks with each card spanning 2, so a partial last row (the
+ * 8 branch offices land 3,3,2) can be centered with explicit column starts
+ * instead of leaving a gap (owner request 2026-08-14). Every card is
+ * otherwise identical.
  *
  * Important:
  * office.leaders contains only officially confirmed names. For offices
@@ -45,7 +48,15 @@ import SectionHeading from './SectionHeading'
 import OfficeCard from './OfficeCard'
 
 export default function Offices() {
-  const [leadOffice, ...branchOffices] = offices.items
+  const [headOffice, ...branchOffices] = offices.items
+
+  // Desktop partial-row centering: 8 branches -> rows of 3,3 + a centered
+  // pair. `branchCount % 3` is the size of the last row when it is partial
+  // (1 or 2); partialRowStart is its first index. On the 6-track desktop
+  // grid a centered 2-card row starts at track 2/4, a 1-card row at 3.
+  const branchCount = branchOffices.length
+  const partialRowSize = branchCount % 3
+  const partialRowStart = partialRowSize === 0 ? -1 : branchCount - partialRowSize
 
   return (
     <section id="offices" className="section-dvh py-section">
@@ -58,23 +69,37 @@ export default function Offices() {
           ))}
         </div>
 
+        {/* Head row: the executive office leads on its own centered row,
+         * with the accent border marking it as the head office. */}
         <div className="mx-auto mt-10 max-w-2xl">
-          {/* Lead node: the executive office sits at the top of the tree. */}
-          <OfficeCard office={leadOffice} variant="lead" readMoreLabel={offices.readMoreLabel} />
+          <OfficeCard
+            office={headOffice}
+            readMoreLabel={offices.readMoreLabel}
+            isHead
+          />
+        </div>
 
-          {/* Same `.stagger` + Reveal pairing as Goals/WhatWeDo (index.css).
-           * The last branch spans both columns so the tree closes evenly. */}
-          <ul className="stagger mt-6 grid gap-5 md:grid-cols-2">
-            {branchOffices.map((office, index) => (
-              <li
-                key={office.id}
-                className={`h-full ${index === branchOffices.length - 1 ? 'md:col-span-2' : ''}`}
-              >
+        {/* Branch grid: 1 card per row on mobile, 2 from md (tablet), 3
+         * from lg (desktop, 6 tracks of col-span-2). A partial last row is
+         * centered via explicit column starts. Same `.stagger` + Reveal
+         * pairing as Goals/WhatWeDo (index.css). */}
+        <ul className="stagger mx-auto mt-6 grid max-w-6xl gap-5 md:grid-cols-2 lg:grid-cols-6">
+          {branchOffices.map((office, index) => {
+            const isPartialRow = partialRowSize !== 0 && index >= partialRowStart
+            const gridClass = isPartialRow
+              ? partialRowSize === 2
+                ? index === partialRowStart
+                  ? 'lg:col-span-2 lg:col-start-2'
+                  : 'lg:col-span-2 lg:col-start-4'
+                : 'lg:col-span-2 lg:col-start-3'
+              : 'lg:col-span-2'
+            return (
+              <li key={office.id} className={`h-full ${gridClass}`}>
                 <OfficeCard office={office} readMoreLabel={offices.readMoreLabel} />
               </li>
-            ))}
-          </ul>
-        </div>
+            )
+          })}
+        </ul>
 
         <p className="mx-auto mt-10 max-w-3xl text-center text-lead font-bold text-primary">
           {offices.closing}

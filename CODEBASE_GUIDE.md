@@ -29,9 +29,13 @@ and excellent in execution (.design-lock.md, global navy system).
 - Package manager: npm. Node `>=20` (`package.json` engines, `.nvmrc`).
 - Entry: `index.html` -> `src/main.jsx` (BrowserRouter) -> `src/App.jsx`.
 - Rendering: static client-side SPA (React Router); no server, no state
-  library, no tests. State is local `useState` in two components only.
-- Routing: `/` (landing), `/offices/:officeId` (detail), `*` (not-found);
-  Netlify SPA redirect serves deep links.
+  library, no tests. State is local `useState`/`useEffect` in Navbar,
+  Reveal, BackToTop, and WhatWeDo, plus the `useTheme` hook (theme
+  persistence) and the class-based ErrorBoundary.
+- Routing: `/` (landing), `/offices/:officeId` (detail), legal page paths
+  (`/privacy`, `/terms`, `/ip`, `/legal` from `legal.json`), `*`
+  (not-found); Netlify rewrites known routes with 200 and everything else
+  with a real 404.
 - Content: three JSON files under `src/data/`. Identity/links/contact:
   `src/config/site.js`. Design tokens: `src/index.css` `@theme`.
 - Deploy: Netlify (`netlify.toml`, `public/_headers`, `dist/` publish).
@@ -50,20 +54,24 @@ and excellent in execution (.design-lock.md, global navy system).
 ```
 index.html (lang=ar dir=rtl, JSON-LD, noindex-free head)
   -> src/main.jsx            (BrowserRouter wraps App)
-       -> src/fonts.js          preload 400/700 woff2 (?url hashed)
-       -> @fontsource/...400/500/700.css  font-face declarations
+        -> src/fonts.js          preload 400/700 woff2 (?url hashed)
+        -> @fontsource/...400/500/700.css  font-face declarations
        -> src/index.css         @theme tokens + base + components
        -> src/App.jsx           shared shell (skip link, Navbar, ScrollManager,
                                 main + <Routes>, Footer)
-            Routes:
+             Routes:
             - "/"                   LandingPage
-                 Navbar           (stateful: isScrolled, isMenuOpen, activeId)
-                 Hero             (single h1; 3 area chips; CTAs)
+                 Navbar           (stateful: isScrolled, isMenuOpen, activeId;
+                                   IO sentinel + IO scroll-spy, no scroll listener)
+                 Hero             (single h1; 3 area chips; mobile-only JoinButton)
                  7x <Reveal>      (IntersectionObserver fade+lift)
                      About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
-            - "/offices/:officeId"  OfficeDetail (reads offices.json by id)
+            - "/offices/:officeId"  OfficeDetail (lazy; reads offices.json by id)
+            - legal paths (from legal.json)  LegalPage (lazy)
             - "*"                   NotFound
-            Footer               (chips pipeline from site.js)
+            Footer               (minimal: copyright + legal links)
+            BackToTop            (IO sentinel, 600px root margin)
+            PageErrorBoundary    (keyed ErrorBoundary around the routed area)
 ```
 
 Layers (in dependency order):
@@ -80,7 +88,10 @@ Layers (in dependency order):
 6. Routing layer - `react-router-dom` v7 (`BrowserRouter` in `src/main.jsx`,
    `<Routes>` in `App.jsx`). In-site section links are Router `<Link to="/#id">`
    so they work from any route; `ScrollManager` (App.jsx) scrolls to the hash
-   target or back to the top. Netlify rewrites unknown paths to `index.html`.
+   target or back to the top. Office detail + legal pages are lazy-loaded
+   (`React.lazy` in App.jsx) so the landing bundle excludes them. Netlify
+   rewrites known routes (`/offices/*`, legal paths) with 200 and unknown
+   paths with a real 404.
 7. Entry - `src/main.jsx` + `index.html` + `public/` (favicon, _headers).
 
 The separation rule (AGENTS.md): content ONLY in `src/data/*.json`, links
@@ -103,15 +114,21 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `vite.config.js` | Vite plugins: react + tailwindcss; no extra Rollup input |
 | `eslint.config.js` | Flat config; `no-unused-vars` ignores `^[A-Z_]` components |
 | `package.json` | Scripts (dev/build/lint/preview), `engines >=20` |
-| `netlify.toml` | Build `npm run build`, publish `dist`; `[[redirects]] /* -> /index.html 200` (SPA fallback for `/offices/*`) |
+| `netlify.toml` | Build `npm run build`, publish `dist`; `[[redirects]]`: known client routes (`/offices/*`, legal paths) -> `index.html` 200; catch-all `/* -> /index.html` `status = 404` renders the client NotFound for unknown paths |
 | `.nvmrc` | Node 20 |
-| `public/_headers` | CSP, security headers, immutable `/assets/*` cache |
+| `public/_headers` | CSP (pins the theme boot script's sha256), security headers, immutable `/assets/*` cache, no-cache for the SPA shell |
 | `public/favicon.svg` | Branded navy book favicon |
+| `public/404.html` | JS-free static fallback for rewrites Netlify cannot apply |
+| `public/og-image.png` | Social share preview (meta in `index.html`) |
+| `public/robots.txt` | Minimal allow-all; sitemap deferred until the domain exists |
+| `deploy/` | `web.config.example` (IIS SPA rewrite + headers); never shipped to Netlify |
+| `design-system/omdurman-reads/` | Design tokens (`tokens.json`, `tokens.light.json`) + `MASTER.md`, source for the quality gate |
 | `README.md` | Project voice, content update guide, client handoff checklist |
 | `AGENTS.md` | Agent + contributor rules (this guide's source of truth) |
 | `.design-lock.md` | LOCKED design system: colors, type, motion, layout rules |
 | `AUDIT-PLAN.md` / `AUDIT-REPORT.md` | Muaz-v3 audit record (decisions, findings, evidence) |
 | `.context/PROJECT_BRIEF.md` | One-paragraph brief (L1 public) |
+| `.context/DECISIONS.md` / `PROGRESS.md` | Owner decisions + ongoing work log (internal) |
 | `CODEBASE_GUIDE.md` | This document |
 
 ### src
@@ -120,7 +137,7 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 |---|---|
 | `src/main.jsx` | Entry: fonts, CSS, mount `<App/>` in StrictMode inside `<BrowserRouter>` |
 | `src/fonts.js` | Injects preload links for the two hero-critical woff2 weights |
-| `src/index.css` | Design tokens + Tailwind layers + reveal/stagger motion |
+| `src/index.css` | Design tokens + Tailwind layers + reveal/stagger motion + the themed (paper-white) override block + view-transition styles |
 | `src/App.jsx` | Routing root: shared shell + `<Routes>` (`/` landing, `/offices/:officeId`, legal pages from `legal.json`, `*`); `ScrollManager`; skip link |
 | `src/config/site.js` | `siteConfig`, `brandAssets`, `isWhatsappAvailable()` |
 | `src/data/initiative.json` | name, descriptor, copyright, tagline, navigation, hero, about, vision, mission, whatWeDo, future, join |
@@ -128,7 +145,7 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `src/data/offices.json` | Offices section + detail pages: `{ title, intro[], closing, readMoreLabel, detailLabels, items[] }`; each item has `id` (detail slug), `name`, `description`, `icon`, `details[]`, `leaders[]` |
 | `src/data/legal.json` | Legal/footer pages: `{ title, backLabel, pages[] }`; each page has `id`, `path` (route slug), `label`, `description`, `intro`, `sections[]` (heading + paragraphs[]). Provisional copy (see section 18) |
 | `src/data/contentStatus.js` | Dev-only content manifest (never imported; see section 18) |
-| `src/components/Navbar.jsx` | Fixed header, scrolled glass state, mobile menu (only stateful section) |
+| `src/components/Navbar.jsx` | Fixed header, scrolled glass state, mobile menu, theme toggle (desktop beside CTA / mobile beside hamburger) |
 | `src/components/Hero.jsx` | h1, description, 3 area chips, primary + secondary CTA |
 | `src/components/About.jsx` | عن المبادرة; paragraphs + emphasis pull-quote |
 | `src/components/Vision.jsx` | رؤيتنا/رسالتنا quiet editorial columns, no accent kickers (owner-selected 31) |
@@ -143,9 +160,15 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `src/components/JoinButton.jsx` | CTA with placeholder-when-no-WhatsApp logic |
 | `src/components/Reveal.jsx` | IntersectionObserver fade+lift wrapper |
 | `src/components/SectionHeading.jsx` | h2 shared by content sections (accent rule removed per owner request) |
-| `src/components/BrandLogo.jsx` | Official logo image (asset from site.js) |
-| `src/components/icons.jsx` | 6 inline SVG icons keyed by string (book, library, conversation, hands, pen, code) |
-| `src/assets/logo/`, `src/assets/images/` | Placeholder dirs (.gitkeep) |
+| `src/components/BrandLogo.jsx` | Official logo image (asset from site.js, WebP + JPEG via `<picture>`); theme-invariant white chip (`bg-logo-chip`, `ring-logo-ring`) |
+| `src/components/ThemeToggle.jsx` | Night/day switch (navy ⇄ paper-white): morphing sun/moon, hover/focus label chip, `aria-pressed` |
+| `src/hooks/useTheme.js` | Theme state + persistence (`omdurman-reads-theme`), `data-theme` on `<html>`, `meta#theme-color` sync, View-Transition page-turn |
+| `src/components/icons.jsx` | 7 inline SVG icons keyed by string (book, library, conversation, hands, pen, code, arrow-up) |
+| `src/components/BackToTop.jsx` | Fixed "return to top" button; IO sentinel + 600px root margin, no scroll listener |
+| `src/components/NotFound.jsx` | 404 page (App.jsx `*` route): sets title/meta, reads `initiative.notFound` |
+| `src/components/ErrorBoundary.jsx` | Class-based top-level boundary around the routed page area (pathname-keyed in App.jsx) |
+| `src/assets/logo/` | Official logo: `Logo.jpeg` (source, 3:2) + `Logo.webp` (~40% smaller, `<picture>` fallback) |
+| `src/assets/images/` | Placeholder dir (.gitkeep); official photos go here later |
 
 ---
 
@@ -160,31 +183,35 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 ```
 App.jsx
   -> ScrollManager (useLocation) - scroll-to-hash / scroll-to-top
-  -> Routes: LandingPage, OfficeDetail, NotFound
-  -> Navbar -> BrandLogo, JoinButton, initiative.json, react-router (Link/useLocation)
+  -> Routes: LandingPage, OfficeDetail (lazy), LegalPage (lazy), NotFound
+  -> Navbar -> BrandLogo, JoinButton, ThemeToggle, initiative.json, react-router (Link/useLocation)
+        ThemeToggle -> useTheme (localStorage, data-theme, meta#theme-color, View Transition)
   -> Hero -> Icon, JoinButton, initiative.json
   -> Reveal (x7) wrapping: About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
      About      -> SectionHeading, initiative.json
      Vision     -> SectionHeading, initiative.json
      Goals      -> SectionHeading, GoalCard, goals.json
-       GoalCard -> (props only: goal, index)
+       GoalCard -> (props only: goal)
      WhatWeDo   -> SectionHeading, WhatWeDoCard, initiative.json
        WhatWeDoCard -> Icon
      Offices    -> SectionHeading, OfficeCard, offices.json
-       OfficeCard -> react-router (Link), offices.json (id for the detail route)
-     OfficeDetail -> react-router (Link/useParams), offices.json, initiative.json
-     LegalPage   -> react-router (Link), legal.json, initiative.json
+       OfficeCard -> react-router (Link); office id prop for the detail route
+     OfficeDetail (lazy) -> react-router (Link/useParams), offices.json, initiative.json
+     LegalPage  (lazy) -> react-router (Link), legal.json, initiative.json
      Future     -> SectionHeading, initiative.json
      JoinUs     -> SectionHeading, JoinButton, initiative.json
-  -> Footer -> BrandLogo, initiative.json, legal.json, site.js, react-router (Link)
+  -> Footer -> initiative.json, legal.json, react-router (Link)
+  -> BackToTop -> Icon (arrow-up)
+  -> ErrorBoundary (class) -> react-router (Link); keyed by pathname
        JoinButton -> site.js (isWhatsappAvailable, siteConfig)
+       BrandLogo -> site.js (brandAssets), initiative.json
 ```
 
 ### Who reads which data
 
 | Component | Data source | Keys used |
 |---|---|---|
-| Navbar | initiative.json, site.js (via JoinButton) | `navigation[]`, `hero.ctaLabel` |
+| Navbar | initiative.json | `navigation[]` |
 | Hero | initiative.json | `hero.*`, `whatWeDo.items[0..2]` |
 | About | initiative.json | `about.*` |
 | Vision | initiative.json | `vision.*`, `mission.*` |
@@ -197,7 +224,7 @@ App.jsx
 | JoinUs | initiative.json | `join.*` |
 | Footer | initiative.json + legal.json | `copyright`, `legal.pages[]` (label + path) |
 | JoinButton | site.js | `isWhatsappAvailable()`, `siteConfig.whatsappCommunityUrl` |
-| BrandLogo | site.js + initiative.json | `brandAssets.logo`, `name` |
+| BrandLogo | site.js + initiative.json | `brandAssets.logo`, `brandAssets.logoWebp`, `name` |
 
 ### Shared components and their callers
 
@@ -205,13 +232,14 @@ App.jsx
 |---|---|---|
 | `Reveal` | App (x7) | scroll fade+lift, never hides permanently |
 | `SectionHeading` | Vision, Goals, WhatWeDo, Offices, Future, JoinUs | consistent h2 (accent rule removed per owner request) |
-| `JoinButton` | Hero, JoinUs | placeholder vs real WhatsApp link |
-| `BrandLogo` | Navbar, Footer | logo or typographic fallback |
-| `Icon` | Hero, WhatWeDoCard, NotFound | inline SVG by key, book fallback |
+| `JoinButton` | Hero (mobile only), JoinUs, Navbar (mobile menu join item) | placeholder vs real WhatsApp link |
+| `BrandLogo` | Navbar | logo or typographic fallback |
+| `Icon` | Hero, WhatWeDoCard, BackToTop | inline SVG by key, book fallback |
 
 Note: `Icon` is not used by Navbar, Offices (section), the office detail
-pages, or the goal cards; the 6 `whatWeDo.items[].icon` keys map 1:1 to
-the `icons` map keys.
+pages (OfficeDetail/LegalPage define a local `ChevronIcon`), or the goal
+cards; the 6 `whatWeDo.items[].icon` keys map 1:1 to the `icons` map keys,
+and `arrow-up` is the BackToTop UI icon in the same map.
 
 ---
 
@@ -225,29 +253,46 @@ Application-level functions (there are very few; the site is mostly static):
 
 | Function | Defined in | Called by | Purpose |
 |---|---|---|---|
-| `isWhatsappAvailable()` | `src/config/site.js:74` | `JoinButton.jsx:26` | true only when a real WhatsApp URL is configured |
-| `closeMenu()` | `Navbar.jsx:64` | Navbar Escape handler, mobile links, toggle | closes panel + returns focus to toggle |
-| `onScroll` | `Navbar.jsx:48` | window `scroll` listener | flips `isScrolled` across the 4px threshold |
+| `isWhatsappAvailable()` | `src/config/site.js:84` | `JoinButton.jsx:30` | true only when a real WhatsApp URL is configured |
+| `closeMenu()` | `Navbar.jsx:110` | Navbar Escape handler, mobile links, toggle | closes panel + returns focus to toggle |
+| `toggleTheme()` | `src/hooks/useTheme.js:63` | `ThemeToggle.jsx` | flips `data-theme` on `<html>` via View Transition when available |
 
 React lifecycle hooks by component:
 
 - `Navbar`: `useState` (`isMenuOpen`, `isScrolled`, `activeId`), `useRef`
-  (`toggleRef`, `headerRef`), `useCallback` (`closeMenu`), `useEffect`
-  (scroll + resize for glass & scroll-spy (landing only), Escape listener,
-  outside `pointerdown` listener). Cleanup removes all listeners. Uses
-  `useLocation` to gate the scroll-spy on `/`.
+  (`toggleRef`, `headerRef`, `scrolledSentinelRef`), `useCallback`
+  (`closeMenu`), `useEffect` (IO sentinel for the frosted-glass flip, IO
+  scroll-spy on `/` only, Escape listener, outside `pointerdown`
+  listener). No `scroll`/`resize` listeners - both effects use
+  IntersectionObserver. Uses `useLocation` to gate the scroll-spy on `/`.
 - `Reveal`: `useRef` (node), `useState` (`visible`), `useEffect`
   (IntersectionObserver; `observer.disconnect()` after first reveal and on
   unmount).
+- `BackToTop`: `useRef` (sentinel), `useState` (`isVisible`), `useEffect`
+  (IO with `600px 0 0 0` root margin - flips past 600px of scroll, no
+  scroll listener).
+- `WhatWeDo`: `useState` (`pinnedId`), `useEffect` (touch-only pin
+  pointerdown handler).
+- `useTheme`: custom hook - `useState` (theme), `useEffect` (persist to
+  `localStorage`, sync `data-theme` + `meta#theme-color`), View-Transition
+  flip.
+- `ErrorBoundary`: class component (no hooks); `getDerivedStateFromError`,
+  `componentDidCatch` (sets error title), `componentDidMount` (restores the
+  title after recovery).
 - `OfficeDetail`: `useParams` (office id), `useEffect` (sets per-office
   `document.title` + meta description, restores the site title on unmount).
+- `NotFound`: `useEffect` (sets 404 title + meta, restores on unmount).
 - `ScrollManager` (App.jsx): `useLocation` + `useEffect` - scrolls to the
   hash target after a hash navigation, otherwise back to the top.
-- No context, no memo, no custom hooks, no `useReducer`.
+- No context, no `useMemo`/`memo`, no `useReducer`; `useTheme` is the only
+  custom hook.
 
 Module-scope constants (computed once, static config): `navigation`
-(Navbar, Footer), `socialLinks`/`contactLinks`/`contactChips` (Footer),
-`heroAreas` slice is computed per-render inside `Hero`, `blocks` (Vision).
+(Navbar), `defaultDocumentTitle`/`defaultMetaDescription` (OfficeDetail,
+NotFound), `defaultDocumentTitle`/`errorTitle` (ErrorBoundary),
+`quickLinkIds` (NotFound), `icons` map (icons.jsx), `THEME_KEY` + light/dark
+meta colors (useTheme), `heroAreas` slice is computed per-render inside
+`Hero`, `blocks` (Vision).
 
 ---
 
@@ -281,17 +326,20 @@ Escape and a `pointerdown` outside handler close it (touch has no Escape
 key). Items are centered (`text-center`); the join item is a primary
 full-width `JoinButton`.
 Selecting a link calls `closeMenu()`, which also returns focus to the
-toggle. A scroll-spy (probe line at 40% of the viewport; `top` is the
-default since it wraps the whole page) paints the in-view section's item in
-the primary color with `aria-current` on both the desktop and mobile lists.
+toggle. A scroll-spy paints the in-view section's item in the primary color
+with `aria-current` on both the desktop and mobile lists - implemented with
+an IntersectionObserver over a thin band at 40% of the viewport
+(`rootMargin: '-40% 0px -59% 0px'`), re-deriving the active id from live
+geometry on change (no `scroll` listener; see Navbar.jsx).
 
 ### 6.3 Scroll-solidified navbar
-`scroll` listener (passive) sets `isScrolled = window.scrollY > 4`.
-Header class: transparent over the hero -> strong frosted glass
-(`bg-background/60` + `backdrop-blur-xl` + `backdrop-saturate-150` +
-hairline + shadow) once scrolled.
-Sections reserve offset via `scroll-margin-top` in `index.css` base layer so
-anchored jumps clear the fixed header.
+The frosted-glass flip uses an IntersectionObserver on a zero-size sentinel
+at the document top (`rootMargin: '4px 0px 0px 0px'`); the header is
+transparent over the hero and flips to `isScrolled` (strong frosted glass:
+`bg-background/60` + `backdrop-blur-xl` + `backdrop-saturate-150` + hairline
++ shadow) once the page scrolls past 4px. No `scroll`/`resize` listeners
+anywhere (anti-slop). Sections reserve offset via `scroll-margin-top` in
+`index.css` base layer so anchored jumps clear the fixed header.
 
 ### 6.4 Section reveal
 Each below-fold section is wrapped in `Reveal`. IntersectionObserver
@@ -306,40 +354,70 @@ card grids (`Goals`, `WhatWeDo`, `Offices`) use `.stagger > li` delays
 `<button>` (visible, focusable, never navigates); the "قريباً" pill was
 removed 2026-08-13 per owner request. Configured URL -> real `<a>` with
 `target=_blank` + `noopener noreferrer`.
-Consumers: Hero, JoinUs, and the Navbar mobile menu join item (a primary
+Consumers: Hero (mobile/tablet only, `lg:hidden` - owner request
+2026-08-15), JoinUs, and the Navbar mobile menu join item (a primary
 `btn-primary` full-width button; Navbar passes `closeMenu` as `onClick` so
-the panel closes when the WhatsApp link opens). The Navbar desktop CTA is a
-Router `<Link to="/#join">` (navigates home and scrolls to the join
-section).
+the panel closes when the WhatsApp link opens). There is no desktop join
+CTA: the Navbar desktop CTA was removed 2026-08-15 and the desktop bar
+holds only the theme toggle.
 
-### 6.6 Footer chips
-`socialLinks` (facebook/instagram, solid fills, `_blank`) and
-`contactLinks` (email/phone, stroke icons, `mailto:`/`tel:`) are merged
-into `contactChips` with a `kind` and a `prefix`. At render, a chip returns
-`null` when its `siteConfig` value is empty, so nothing points at a guessed
-URL. `target`/`rel` are set only for external (non-prefixed) links.
+### 6.6 Footer (minimal)
+The footer is a quiet, minimal ending: the copyright line from
+`initiative.copyright` and a legal-links row from `legal.json` (`/privacy`,
+`/terms`, `/ip`, `/legal`). The social/contact chips pipeline and the
+BrandLogo + quick-navigation links were REMOVED per owner request
+(2026-08-13), so `Footer.jsx` reads no `site.js` config at all and
+`siteConfig.social` / `siteConfig.contact` currently have NO consumer
+(see section 8). Legal links point at their real routes, which Netlify's
+200-rules rewrite to `index.html`.
 
 ### 6.7 Anchor navigation
 `navigation[]` ids match section ids (`about`, `vision`, `goals`,
-`what-we-do`, `offices`, `future`, `join`) plus `top`. Navbar, Footer, and
-the Hero secondary CTA render these as Router `<Link to="/#<id>">`, so a
-click works from any route: on the landing page it scrolls to the section;
-from a detail page it first navigates home, then `ScrollManager` (App.jsx)
-scrolls to the target element. `scroll-behavior: smooth` is set on `html`
-in the base layer and disabled under reduced motion. The skip link jumps to
-`#main`.
+`what-we-do`, `offices`, `future`, `join`) plus `top`. Navbar renders these
+as Router `<Link to="/#<id>">`, so a click works from any route: on the
+landing page it scrolls to the section; from a detail page it first
+navigates home, then `ScrollManager` (App.jsx) scrolls to the target
+element. The Hero secondary CTA no longer exists (removed with the J5 trim);
+NotFound renders its own quick links to `/#offices` and `/#join`.
+`scroll-behavior: smooth` is set on `html` in the base layer and disabled
+under reduced motion. The skip link jumps to `#main`.
 
 ### 6.8 Office detail page (routing)
 The office card's "اقرأ المزيد" is a `<Link to="/offices/<office.id>">`.
-`App.jsx` routes `/offices/:officeId` to `OfficeDetail`, which finds the
-office in `offices.json` by `:officeId`. Found: it renders the office name,
-description, optional `details[]`, confirmed `leaders[]`, and prev/next
+`App.jsx` routes `/offices/:officeId` to `OfficeDetail` (lazy), which finds
+the office in `offices.json` by `:officeId`. Found: it renders the office
+name, description, optional `details[]`, confirmed `leaders[]`, and prev/next
 links built from the data order; a `useEffect` sets `document.title` and the
 meta description to the office. Not found (unknown id): the page stays on
 the URL and renders the `detailLabels` not-found state with a link back to
 `/#offices`  -  it never invents an office. `ScrollManager` scrolls to the
-top on entry; the Navbar scroll-spy runs only on `/`. On Netlify the SPA
-redirect (`/* -> /index.html 200`) serves the shell for deep links.
+top on entry; the Navbar scroll-spy runs only on `/`. On Netlify known
+routes (`/offices/*`, legal paths) rewrite to `index.html` with 200; unknown
+paths get a real 404 that renders the client NotFound.
+
+### 6.9 Theme toggle (navy ⇄ paper-white)
+
+`useTheme` (src/hooks/useTheme.js) reads `localStorage['omdurman-reads-
+theme']` (default navy) and mirrors it onto `<html data-theme="...">`,
+which the unlayered CSS override in `src/index.css` reads. The pre-paint
+boot script in `index.html` sets the same attribute (and `meta#theme-color`)
+before first paint so returning light-theme visitors never see a navy
+flash - its `sha256` is pinned in the CSP in `public/_headers` (KEEP BOTH IN
+SYNC). `toggleTheme()` flips via `document.startViewTransition` when the
+API exists and `prefers-reduced-motion: reduce` is off, else instantly;
+`html.theme-transitioning` (added for the animation) makes the fixed body
+vignette scroll so it cannot glitch inside the transition snapshot. The
+theme lives on `<html>`, so it persists across every route and deep link.
+
+**Revert contract (remove the whole feature in ~2 min):** delete
+`src/hooks/useTheme.js` + `src/components/ThemeToggle.jsx`; remove the
+`ThemeToggle` import/usage in `Navbar.jsx`; drop the two `--color-logo-*`
+tokens and the `html[data-theme="light"]` / view-transition /
+`theme-transitioning` blocks in `src/index.css` (keep `color-scheme: dark`
+on `html`); restore `BrandLogo` to `bg-primary ring-white/20`; remove the
+boot script + `id="theme-color"` from `index.html`; drop the `sha256` from
+`public/_headers`. The navy default is unchanged and the prior design is
+committed in git (`c3e4d2e`), so this is fully reversible.
 
 ---
 
@@ -357,7 +435,7 @@ redirect (`/* -> /index.html 200`) serves the shell for deep links.
   "descriptor": "مبادرة مجتمعية تطوعية",     // rendered in footer copyright
   "tagline": "مساحة يجتمع فيها الناس حول الكتاب، المعرفة، والثقافة.",
   "navigation": [{ "id": "about", "label": "عن المبادرة" }],
-  "hero": { "headline", "description", "ctaLabel", "secondaryCtaLabel" },
+  "hero": { "headline", "description", "ctaLabel" },
   "about": { "title", "paragraphs[]", "emphasis" },
   "vision": { "title", "paragraphs[]" },
   "mission": { "title", "paragraphs[]" },
@@ -373,7 +451,7 @@ redirect (`/* -> /index.html 200`) serves the shell for deep links.
 }
 ```
 
-### 7.2 `src/data/goals.json` (35 lines)
+### 7.2 `src/data/goals.json` (36 lines)
 
 ```jsonc
 {
@@ -382,7 +460,7 @@ redirect (`/* -> /index.html 200`) serves the shell for deep links.
 }
 ```
 
-### 7.3 `src/data/offices.json` (180 lines)
+### 7.3 `src/data/offices.json` (207 lines)
 
 ```jsonc
 {
@@ -397,57 +475,60 @@ redirect (`/* -> /index.html 200`) serves the shell for deep links.
   "items": [{
     "id",                        // detail-page slug -> /offices/<id>
     "name", "description",
-    "details": [                 // detail-page blocks; official copy for finance + tech-design
+    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media
       { "type": "paragraph", "text": "..." },
       { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
       { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
     ],                           // empty [] for offices whose copy is not yet supplied
     "leaders": [{ "name", "role" }]   // empty [] = unconfirmed, renders name-only
-  }]                                // 6 offices
+  }]                                // 9 offices
 }
 ```
 
 Rules: `leaders` must be an array (may be empty). Office ids: executive,
-finance, membership, tech-design, media, libraries. Verified leadership:
-tech-design (آسيا عبد الباقي / رئيس المكتب، معاذ الدليل / نائب رئيس
-المكتب) and finance (فاطمة سيف / المدير). مظفر متوكل is NOT the current
-head and must not be added. Display name of the tech-design office is
-**مكتب التصميم والتقنية** (renamed per official copy 2026-08-13). Blocks:
-document numbering ("1.") is stripped at data entry and the list markup
-provides it; paragraph text is rendered verbatim (`whitespace-pre-line`,
-so embedded line breaks survive). Never paraphrase or restructure the
-official copy in `details[]`.
+finance, membership, tech-design, media, libraries, social-media, projects,
+activities. Verified leadership: tech-design (آسيا عبد الباقي / رئيس
+المكتب، معاذ الدليل / نائب رئيس المكتب) and finance (فاطمة سيف / المدير).
+مظفر متوكل is NOT the current head and must not be added. Display name of
+the tech-design office is **مكتب التصميم والتقنية** (renamed per official
+copy 2026-08-13). Blocks: document numbering ("1.") is stripped at data
+entry and the list markup provides it; paragraph text is rendered verbatim
+(`whitespace-pre-line`, so embedded line breaks survive). Never paraphrase
+or restructure the official copy in `details[]`.
 
 ### 7.4 `src/data/contentStatus.js`
-Dev-only manifest, one entry per pending item with a status
-(`CLIENT_REQUIRED` / `PROVISIONAL` / `NONE_PROVIDED`). **Never imported**
-by any component, so it never reaches the bundle. README handoff checklist
-mirrors it (16 items). Full ledger in section 18.
+Dev-only manifest, one entry per content item with a status
+(`CLIENT_REQUIRED` / `PROVISIONAL` / `NONE_PROVIDED` / `PROVIDED`).
+**Never imported** by any component, so it never reaches the bundle.
+README handoff checklist mirrors it (18 items). Full ledger in section 18.
 
 ---
 
 ## 8. Config contract - عقد الإعدادات
 
 **ملخص:** `src/config/site.js` هو الباب الوحيد للروابط والهوية القابلة
-للتبديل. قيم فارغة = مُخفى تلقائياً. لا تُخترع أبداً أرقام/روابط/بريد.
-الاستبدال = سطر واحد.
+للتبديل. لا تُخترع أبداً أرقام/روابط/بريد. الاستبدال = سطر واحد.
 
-| Key | Type | Default | Effect when empty |
+| Key | Type | Default | Consumer |
 |---|---|---|---|
-| `siteConfig.whatsappCommunityUrl` | string | `''` | JoinButton stays a disabled placeholder |
-| `siteConfig.social.facebook` | string | `''` | Facebook chip hidden |
-| `siteConfig.social.instagram` | string | `''` | Instagram chip hidden |
-| `siteConfig.contact.email` | string | `''` | Email chip hidden |
-| `siteConfig.contact.phone` | string | `''` | Phone chip hidden |
-| `brandAssets.logo` | string | `''` | BrandLogo renders typographic fallback |
+| `siteConfig.whatsappCommunityUrl` | string | `''` | JoinButton (disabled placeholder when empty) |
+| `siteConfig.social.facebook` | string | `''` | NO consumer since the footer chips were removed (2026-08-13) - unused until a consumer exists |
+| `siteConfig.social.instagram` | string | `''` | same as above - unused |
+| `siteConfig.contact.email` | string | `''` | same as above - unused |
+| `siteConfig.contact.phone` | string | `''` | same as above - unused |
+| `brandAssets.logo` / `brandAssets.logoWebp` | string | imported assets | BrandLogo (`<picture>` webp + jpeg) |
 
 `isWhatsappAvailable()` returns true only for a non-empty trimmed URL that
 is not the sentinel `REPLACE_WITH_OFFICIAL_WHATSAPP_LINK`. Consumed by
 `JoinButton` only.
 
-Actual config consumers (corrected header in the comment pass): `Footer`
-(siteConfig), `JoinButton` (siteConfig + isWhatsappAvailable), `BrandLogo`
-(brandAssets). `Navbar` and `JoinUs` do NOT import site.js.
+Actual config consumers: `JoinButton` (siteConfig + isWhatsappAvailable),
+`BrandLogo` (brandAssets). The old `Footer (siteConfig)` consumer is GONE:
+since the footer chips were removed (2026-08-13), `Footer.jsx` imports no
+config, and `siteConfig.social` / `siteConfig.contact` have no reader until
+a new consumer renders them (the keys are kept as the placeholders the
+client will fill). `Navbar`, `Footer`, and `JoinUs` do NOT import site.js
+directly.
 
 ---
 
@@ -482,16 +563,20 @@ Actual config consumers (corrected header in the comment pass): `Footer`
 ## 10. Design system - نظام التصميم
 
 **ملخص:** نظام كحلي داكن (vignette: أزرق عميق في المركز يتلاشى إلى كحلي
-غامق عند الأطراف)، خط IBM Plex Sans Arabic (مستضاف ذاتياً)، حركة 200ms +
+غامق عند الأطراف)، خط Cairo (مستضاف ذاتياً، حلّ محل IBM Plex Sans Arabic
+في 2026-08-15 بسبب خلل في تشكيل الياء)، حركة 200ms +
 كشف 600ms، وكل ذلك مقفل في `.design-lock.md`.
 
 - Palette (global navy redesign 2026-08-13): background `#02102E`,
   foreground `#FFFFFF`, primary `#FFFFFF` (links/active/icons/focus),
-  primary-hover `#DCE8FF`, accent `#FFFFFF` (decorative tints), muted-ink
-  `#C9D4E8`, muted-surface `#0C3368`, card `#0F3D7E`, panel `#0B357C`,
-  border-soft `rgb(255 255 255 / 0.14)`, ring `#FFFFFF`. CTAs are white
-  pills with deep-navy text. All pairs verified AA (≥4.5), most AAA.
-- Type: IBM Plex Sans Arabic, weights 700 (display/labels), 500 (nav),
+  primary-hover `#DCE8FF`, accent `#FFFFFF` (decorative tints), heading
+  `#C4D5F5` (card h3 titles), muted-ink `#C9D4E8`, muted-surface `#0C3368`,
+  card `#0F3D7E`, panel `#0B357C`, panel-deep `#0B357C` +
+  on-panel-deep `#FFFFFF`, logo-chip `#FFFFFF` / logo-ring
+  `rgb(255 255 255 / 0.2)` (theme-invariant white logo chip), border-soft
+  `rgb(255 255 255 / 0.14)`, ring `#FFFFFF`. CTAs are white pills with
+  deep-navy text. All pairs verified AA (≥4.5), most AAA.
+- Type: Cairo, weights 700 (display/labels), 500 (nav),
   400 (body). Fluid `clamp()` scale, base 375px, no breakpoints for type.
   Hero `clamp(2rem,8vw,3.5rem)`, lead `clamp(1.125rem,2.5vw,1.25rem)`.
 - Layout: mobile-first 375px, `py-section` = `clamp(3rem,10vw,6rem)`,
@@ -501,6 +586,17 @@ Actual config consumers (corrected header in the comment pass): `Footer`
 - Navbar: transparent -> strong frosted glass (`bg/60` + `backdrop-blur-xl`
   + `backdrop-saturate-150`) on scroll, more opaque (`bg/85`, menu panel
   `bg/90`, both blurred) while the menu is open. Glass is allowed here ONLY.
+- Theme toggle (owner-approved 2026-08-14): navy (الليل, default) ⇄
+  paper-white (النهار). The light theme is a pure CSS-variable override in
+  an UNLAYERED `html[data-theme="light"]` block in `src/index.css` (unlayered
+  beats Tailwind's layered `@theme` regardless of specificity), so every
+  color-bearing rule (vignette, `.btn-primary`, `::selection`, navbar glass,
+  footer) swaps with zero component changes. Brand navy is kept as
+  the accent: CTAs become navy pills with paper-white text, ink is deep
+  navy, `muted-ink` stays AA on paper and on the light bands. See the
+  palette table in `.design-lock.md`. The flip animates via the View
+  Transition API (old fades, new lifts in ~350ms) when supported and motion
+  is allowed; otherwise it is instant.
 
 Tokens map to utilities: `--color-primary` -> `text-primary`/`bg-primary`,
 `--radius-card` -> `rounded-card`, `--shadow-card` -> `shadow-card`,
@@ -516,9 +612,9 @@ in `src/index.css`.
 واحد، لا تمس المكونات. القاعدة: معلومات مفقودة لا تمنع البناء ولا تُختلق.
 
 ### Change a goal / add a goal
-Edit `src/data/goals.json` items (6). Numbering is automatic
-(`index + 1` padded to `01`). Do not change wording to anything the client
-has not approved (PROVISIONAL).
+Edit `src/data/goals.json` items (6). Cards render title + description only
+(numbers were removed per owner request 2026-08-13). Do not change wording
+to anything the client has not approved (PROVISIONAL).
 
 ### Add or change an activity area
 Edit `initiative.json.whatWeDo.items`. New `icon` key must exist in
@@ -535,23 +631,27 @@ officially confirmed names. Empty array renders name-only. The header on
 Edit `offices.json.items[].details` with structured blocks
 (`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
 the `/offices/<id>` page (OfficeDetail). Official client copy already
-exists for finance + tech-design (verbatim, never paraphrase). Copy for the
-other offices must come from the initiative; empty `[]` renders the
-description-only page  -  never invent it. To reorder offices or change a
-detail-page slug, edit the `items[]` order / `id` values -
-`OfficeDetail`'s prev/next navigation and `OfficeCard`'s link derive from
-them automatically.
+exists for finance + tech-design + social-media (verbatim, never
+paraphrase). Copy for the other six offices must come from the initiative;
+empty `[]` renders the description-only page  -  never invent it. To
+reorder offices or change a detail-page slug, edit the `items[]` order /
+`id` values - `OfficeDetail`'s prev/next navigation and `OfficeCard`'s link
+derive from them automatically.
 
 ### Wire up WhatsApp / socials / contact
-Edit `src/config/site.js`. Set `whatsappCommunityUrl` and the CTA becomes a
-live link everywhere with zero component changes. Social/contact chips
-appear automatically. Never invent values; leave empty until official.
+Edit `src/config/site.js`. Set `whatsappCommunityUrl` and the JoinButton
+CTA becomes a live link everywhere with zero component changes. Social /
+contact values (`siteConfig.social`, `siteConfig.contact`) currently have
+NO consumer - the footer chips were removed (2026-08-13) - so filling them
+does nothing until a consumer is added; keep them as the placeholder keys
+for the client. Never invent values; leave empty until official.
 
 ### Replace the logo
-Drop the official asset into `src/assets/logo/` and set `brandAssets.logo`
-to its imported path in `src/config/site.js` (e.g. `import logo from
-'../assets/logo/Logo.jpeg'`). `BrandLogo` switches from the typographic
-fallback automatically and frames the image in a white chip. Prefer a
+The official JPEG is already wired: `src/assets/logo/Logo.jpeg` +
+`Logo.webp` are imported in `src/config/site.js` (`brandAssets.logo` /
+`brandAssets.logoWebp`). To replace it, swap both files (or the imports)
+in `src/assets/logo/`. `BrandLogo` serves WebP via `<picture>` with the
+JPEG as fallback and frames the image in a white chip. Prefer a
 transparent PNG/SVG: the current JPEG is an opaque navy/white banner whose
 navy zones would vanish on the navy page without the chip.
 
@@ -593,10 +693,13 @@ zone was deleted - see section 17).
 6. `src/config/site.js` - the replaceable identity/links.
 7. `src/App.jsx` then `src/main.jsx` - composition and entry.
 8. `src/components/*.jsx` in narrative order: Navbar, Hero, About, Vision,
-   Goals, WhatWeDo, Offices, Future, JoinUs, Footer.
-9. `src/index.css` - tokens, base, components, motion.
-10. `AUDIT-PLAN.md` / `AUDIT-REPORT.md` - history and pending decisions.
-11. `src/data/contentStatus.js` + README handoff - what the client still
+   Goals, WhatWeDo, Offices, Future, JoinUs, Footer, JoinButton, BackToTop,
+   NotFound, ErrorBoundary, ThemeToggle, SectionHeading, BrandLogo, Icon;
+   then the lazy-loaded route pages: OfficeDetail, LegalPage.
+9. `src/hooks/useTheme.js` - theme persistence + boot.
+10. `src/index.css` - tokens, base, components, motion.
+11. `AUDIT-PLAN.md` / `AUDIT-REPORT.md` - history and pending decisions.
+12. `src/data/contentStatus.js` + README handoff - what the client still
     owes.
 
 ---
@@ -616,19 +719,23 @@ zone was deleted - see section 17).
    badge was removed from the disabled placeholder (owner request) and the
    JSON key was dropped. AUDIT-PLAN F5 closed.
 3. **Text-prefix list keys.** `paragraph.slice(0, 24)` keys in
-   About.jsx:32, Vision.jsx:55, Offices.jsx:40, Future.jsx:33,
-   JoinUs.jsx:36. Two paragraphs sharing a 24-char prefix would collide;
-   current copy is unique, so behavior is correct.
+   About.jsx:56, Vision.jsx:54, Offices.jsx:68, Future.jsx:33,
+   JoinUs.jsx:36 (also LegalPage.jsx:111 and OfficeDetail.jsx:158/166).
+   Two paragraphs sharing a 24-char prefix would collide; current copy is
+   unique, so behavior is correct.
 4. **`max-w-6xl` vs `container-page`.** Navbar uses `max-w-6xl`
-   (Navbar.jsx:84, 153); `container-page` is also 72rem. Functionally
-   identical; a stylistic inconsistency only.
-5. **icons.jsx header** listed only WhatWeDoCard as a consumer; Hero.jsx:62
-   also renders Icon. Corrected in the comment pass.
+   (Navbar.jsx:193, 280) and so do Offices.jsx:86 and Goals.jsx:46;
+   `container-page` is also 72rem. Functionally identical; a stylistic
+   inconsistency only.
+5. **icons.jsx header** lists WhatWeDoCard + Hero as consumers; BackToTop
+   (arrow-up) was added to the same map. Corrected in the comment pass.
 6. **SectionHeading header** omitted Vision.jsx:50 as a consumer.
    Corrected in the comment pass.
 7. **site.js header** listed Navbar/JoinUs as consumers; neither imports
-   it. Actual consumers: JoinButton, Footer, BrandLogo. Corrected in the
-   comment pass.
+   it directly (Navbar imports JoinButton, which reads site.js). Actual
+   consumers: JoinButton, BrandLogo. The old `Footer (siteConfig)` consumer
+   is gone - the footer chips were removed (2026-08-13) and Footer now
+   imports no config. Corrected in the comment pass.
 8. **`contentStatus.js`** is intentionally unreferenced; AGENTS.md and the
    README handoff mirror it. Do not import it.
 9. **JSON cannot carry comments**; schemas live in section 7 of this guide.
@@ -643,15 +750,28 @@ zone was deleted - see section 17).
     content pass, docs + infra baseline). AGENTS.md, .design-lock.md,
     AUDIT-*, netlify.toml, .nvmrc, .context/, contentStatus.js, Reveal.jsx
     are now tracked.
-12. **Goal/office numbers** are Latin 01-06 via `padStart(2,'0')`
-    (GoalCard.jsx:19, OfficeCard.jsx:22), decorative and aria-hidden -
-    audit decision 8, kept intact.
-13. **Footer social labels** (فيسبوك/إنستغرام) are hardcoded Arabic a11y
-    chrome (F6, accepted) - not initiative content.
+12. **Goal/office numbers** were Latin 01-06 via `padStart(2,'0')`.
+    RESOLVED 2026-08-13: numbers were removed from GoalCard/OfficeCard per
+    owner request (headers document this), so there is no numbering code.
+13. **Footer social labels** (فيسبوك/إنستغرام) hardcoded Arabic a11y
+    chrome. RESOLVED 2026-08-13: the footer chips pipeline was removed with
+    the minimal footer, so no such labels exist.
 14. **Stray logs**: `dev-server.log`/`preview.log` were gitignored root
     artifacts; removed 2026-08-13 (an active dev server recreates
     `dev-server.log`, still gitignored).
 15. **main.jsx had no doc header** - added in this pass.
+16. **No scroll listeners.** Navbar (glass + scroll-spy) and BackToTop use
+    IntersectionObserver sentinels/bands; the old `window.scrollY > 4` and
+    probe-line mechanics were replaced (2026-08-16) and are documented in
+    the Navbar/BackToTop headers.
+17. **`siteConfig.social` / `siteConfig.contact` are dead config.** After
+    the footer chips removal they have no consumer; the keys stay as the
+    client placeholders (see section 8). Documented, not fixed, to avoid a
+    component change.
+18. **ErrorBoundary restores the document title.** The boundary captures
+    `defaultDocumentTitle` at module scope and resets the error title on a
+    recovered mount (D-05N) - a class component alongside the function
+    components.
 
 ---
 
@@ -672,8 +792,9 @@ zone was deleted - see section 17).
 5. Local Node version vs `engines >=20` (recorded at each verification
    run).
 6. Whether `dev-server.log`/`preview.log` are intentional artifacts.
-7. Rationale for some design-era details (exact `clamp()` ranges, the 4px
-   scroll threshold) is not written down; only the audit era knows them.
+7. Rationale for some design-era details (exact `clamp()` ranges). The 4px
+   scroll threshold is now documented in the Navbar header (the IO sentinel
+   margin preserves the old rule); the `clamp()` ranges remain undocumented.
 
 ---
 
@@ -681,22 +802,27 @@ zone was deleted - see section 17).
 
 **ملخص:** قبل الشحن: `npm run lint` + `npm run build` نظيفان، فحص
 مضاد-التكلف، RTL يدوي على 375/768/1024/1440، وWCAG AA، واحترام
-reduced-motion. النتيجة المرجوة >= 96/120.
+reduced-motion. بوابة Muaz-v4: النتيجة المرجوة >= 128/160.
 
 1. `npm run lint` - ESLint flat config, must be clean.
 2. `npm run build` - Vite production build to `dist/`, must succeed.
-3. Anti-slop check (Muaz-v3): buzzwords, em-dashes, hardcoded Arabic sweep,
-   no invented facts/leaders/socials.
-4. Manual RTL spot check at ~375 / 768 / 1024 / 1440 (header, cards, chips,
-   menu, reveal motion).
+3. Anti-slop check (Muaz-v4): `python scripts/anti_slop.py <src> --fail-on
+   HIGH` must be CLEAN (owner-approved exceptions D-00N/D-01N are MEDIUM
+   only: navbar frosted glass, theme-toggle label chip; a new MEDIUM+ hit
+   blocks shipping) + `python scripts/quality_gate.py <src> --tokens
+   design-system/omdurman-reads/tokens.json --stack react` must PASS tokens
+   + budget (target >= 128/160; 160 is a perfect design). Gate scripts live
+   in the muaz-skill (`~/.config/opencode/skills/muaz-skill/scripts/`).
+4. Manual RTL spot check at ~375 / 768 / 1024 / 1440 (header, cards, menu,
+   reveal motion).
 5. WCAG AA spot checks: contrast from the lock palette, focus-visible,
    keyboard path incl. mobile menu + skip link, reduced-motion toggle.
 6. No behavior-change proof: any documentation pass must show zero existing
    code lines modified (see the verification method used for this guide).
 
-Automated checks that currently pass (verified 2026-08-13): one `h1`
-(Hero.jsx:49), `h2` per section, heading order intact, skip link first
-focusable (App.jsx:35-40), no `contentStatus` import in components, no
+Automated checks that currently pass (verified 2026-08-16): one `h1`
+(Hero.jsx:61), `h2` per section, heading order intact, skip link first
+focusable (App.jsx:167-172), no `contentStatus` import in components, no
 `og:url`/canonical/sitemap, no em-dashes in src/docs, no
 `dangerouslySetInnerHTML`/`eval`, `rel=noopener noreferrer` on external
 links.
@@ -710,14 +836,27 @@ links.
 إنتاج.
 
 - `netlify.toml`: `build = "npm run build"`, `publish = "dist"`.
+  Redirects: known client routes (`/offices/*`, `/privacy`, `/terms`,
+  `/ip`, `/legal` - mirrored from `legal.json`, KEEP IN SYNC) rewrite to
+  `/index.html` with `status = 200`; a catch-all `/* -> /index.html` with
+  `status = 404` gives unknown paths a real HTTP 404 that renders the
+  client NotFound. `/offices/:unknown` stays 200 and shows OfficeDetail's
+  own not-found state (standard SPA behavior). `public/404.html` is a
+  JS-free static fallback for rewrites Netlify cannot apply.
 - `.nvmrc`: Node 20 (matches `engines >=20`).
-- `public/_headers`: strict CSP (`default-src 'self'`; no inline scripts,
-  `style-src 'self' 'unsafe-inline'` for Tailwind-injected styles; no remote
-  fonts/images), `nosniff`, `X-Frame-Options: DENY`, referrer policy,
-  permissions policy, HSTS `max-age=31536000; includeSubDomains` (no
-  `preload` until a production domain exists), and
-  `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`
-  (hashed filenames).
+- `public/_headers`: strict CSP (`default-src 'self'`; `script-src 'self'`
+  + the sha256 of the ONE inline theme boot script in `index.html` - KEEP
+  IN SYNC with `_headers`; `style-src 'self' 'unsafe-inline'` for
+  Tailwind-injected styles; no remote fonts/images; `object-src 'none'`;
+  `base-uri 'self'`; `form-action 'none'`; `frame-ancestors 'none'`;
+  `upgrade-insecure-requests`; `require-trusted-types-for 'script'`),
+  `nosniff`, `X-Frame-Options: DENY`, referrer policy, permissions policy,
+  `Cross-Origin-Resource-Policy: same-origin`, HSTS
+  `max-age=31536000; includeSubDomains` (no `preload` until a production
+  domain exists), and `Cache-Control: public, max-age=31536000, immutable`
+  for `/assets/*` (hashed filenames). The SPA shell (/, /index.html,
+  /offices/*, legal paths) is `public, max-age=0, must-revalidate` so a
+  redeploy is visible immediately.
 - The JSON-LD Organization block in `index.html` is inert data (allowed by
   the CSP); no domain/URL is present until the client provides one.
 - `dist/` is gitignored; a fresh build is produced by Netlify.
@@ -863,13 +1002,13 @@ each block).
 
 ## 18. Content status ledger - سجل حالة المحتوى
 
-**ملخص:** 17 بنداً في انتظار العميل، تطابق `contentStatus.js` وقائمة
+**ملخص:** بند 18 في انتظار العميل أو مؤكد، تطابق `contentStatus.js` وقائمة
 README. الاستبدال دائماً في ملف بيانات/إعداد واحد دون تعديل المكونات.
 
 | # | Item | Status | Replace at |
 |---|---|---|---|
 | 1 | WhatsApp community link | CLIENT_REQUIRED | `site.js` `whatsappCommunityUrl` |
-| 2 | Official logo SVG | CLIENT_REQUIRED | `src/assets/logo/` + `brandAssets.logo` |
+| 2 | Official logo (transparent PNG/SVG preferred) | PROVIDED (JPEG + WebP wired) | `src/assets/logo/` + `brandAssets.logo` / `logoWebp` |
 | 3 | Facebook URL | CLIENT_REQUIRED | `siteConfig.social.facebook` |
 | 4 | Instagram URL | CLIENT_REQUIRED | `siteConfig.social.instagram` |
 | 5 | Origin/founding story | CLIENT_REQUIRED | `initiative.json.about` |
@@ -878,13 +1017,14 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
+| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
 | 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
 | 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
-| 14 | English name | NOT CONFIRMED | docs + config later |
+| 14 | English name | CLIENT_REQUIRED / NOT CONFIRMED | docs + config later |
 | 15 | Contact email | CLIENT_REQUIRED | `siteConfig.contact.email` |
 | 16 | Contact phone | CLIENT_REQUIRED | `siteConfig.contact.phone` |
 | 17 | Legal-page copy (privacy / terms / IP / liability) | PROVISIONAL | `src/data/legal.json` (official text replaces the placeholder wording) |
+| 18 | Footer layout | PROVISIONAL (decision applied: minimal footer 2026-08-13) | `src/components/Footer.jsx` (owner-approved, not client copy) |
 
 Verified leadership (do not change without client word): tech-design office
 آسيا عبد الباقي (رئيس المكتب) + معاذ الدليل (نائب رئيس المكتب); finance
@@ -894,8 +1034,9 @@ office فاطمة سيف (المدير). Office display name: مكتب التص�
 
 ---
 
-## Appendix - Files changed by the 2026-08-13 documentation passes
+## Appendix - Files changed by documentation passes
 
+### 2026-08-13 passes
 This guide plus comment-only additions to source files (no logic changes):
 `src/main.jsx`, `src/App.jsx`, `src/fonts.js`, `src/index.css`,
 `src/config/site.js`, and the components under `src/components/`. Data
@@ -903,3 +1044,16 @@ JSON files are untouched (JSON has no comments). The dev-only demo zone
 (section 17) was deleted pre-ship.
 Verification: lint + build clean, and a per-file diff against a pre-pass
 snapshot showing zero removed lines (no existing line altered).
+
+### 2026-08-16 documentation refresh
+Brought this guide in sync with the working tree: Navbar IO observers (no
+scroll listeners), the minimal footer (chips removed), `useTheme` as a
+custom hook, the lazy-loaded detail pages, 9 offices + social-media detail
+copy, the logo now PROVIDED, Muaz-v4 quality gate, the real Netlify
+redirect semantics (known routes 200 + catch-all 404), the sha256-pinned
+theme boot script in the CSP, and updated line references throughout.
+Also corrected the `site.js` doc header (Footer is no longer a consumer)
+and synced AGENTS.md + README (logo status, office copy list, footer
+chips). No application logic changed.
+Verification: `npm run lint` + `npm run build` clean; `git diff --stat`
+shows edits limited to docs and comments.

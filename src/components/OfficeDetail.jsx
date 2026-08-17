@@ -96,7 +96,7 @@ export default function OfficeDetail() {
     return (
       <section className="section-dvh pt-16">
         <div className="container-page flex flex-col items-center justify-center py-section text-center">
-          <h1 className="text-h2 font-bold text-foreground">{detailLabels.notFoundTitle}</h1>
+          <h1 className="text-h2 font-bold text-heading">{detailLabels.notFoundTitle}</h1>
           <p className="mx-auto mt-4 max-w-xl text-lg text-foreground/80">
             {detailLabels.notFoundBody}
           </p>
@@ -127,7 +127,7 @@ export default function OfficeDetail() {
         </Link>
 
         <div className="mx-auto mt-8 w-full max-w-3xl text-center">
-          <h1 className="text-h2 font-bold text-foreground">{office.name}</h1>
+          <h1 className="text-h2 font-bold text-heading">{office.name}</h1>
           <p className="mx-auto mt-5 max-w-2xl text-lead text-foreground/85">
             {office.description}
           </p>
@@ -139,7 +139,7 @@ export default function OfficeDetail() {
                   return (
                     <h2
                       key={`${block.text}-${index}`}
-                      className="mt-10 text-h3 font-bold text-foreground first:mt-0"
+                      className="mt-10 text-h3 font-bold text-heading first:mt-0"
                     >
                       {block.text}
                     </h2>
@@ -178,7 +178,7 @@ export default function OfficeDetail() {
                 {office.leaders.map((leader) => (
                   <li key={leader.name}>
                     <span className="font-bold text-foreground">{leader.name}</span>
-                    <span className="ms-2 text-sm text-muted-ink">{leader.role}</span>
+                    <span className="ms-4 text-sm text-muted-ink">{leader.role}</span>
                   </li>
                 ))}
               </ul>
@@ -196,7 +196,7 @@ export default function OfficeDetail() {
             {previousOffice ? (
               <Link
                 to={`/offices/${previousOffice.id}`}
-                className="group flex items-center gap-3 rounded-card border border-border-soft p-4 text-start transition-all duration-300 hover:border-accent/60 hover:shadow-card"
+                className="group flex items-center gap-3 rounded-card border border-border-soft p-4 text-start transition-[transform,border-color,box-shadow] duration-300 hover:border-accent/60 hover:shadow-card"
               >
                 <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 rtl:rotate-0 text-muted-ink transition-colors group-hover:text-primary" />
                 <span className="min-w-0">
@@ -214,7 +214,7 @@ export default function OfficeDetail() {
             {nextOffice && (
               <Link
                 to={`/offices/${nextOffice.id}`}
-                className="group flex items-center justify-end gap-3 rounded-card border border-border-soft p-4 text-end transition-all duration-300 hover:border-accent/60 hover:shadow-card"
+                className="group flex items-center justify-end gap-3 rounded-card border border-border-soft p-4 text-end transition-[transform,border-color,box-shadow] duration-300 hover:border-accent/60 hover:shadow-card"
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-bold text-muted-ink">

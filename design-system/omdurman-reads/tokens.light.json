@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "project": "أمدرمان تقرأ",
+  "category": "Community landing",
+  "theme": "paper-white (light)",
+  "colors": {
+    "primary": "#0B357C",
+    "on_primary": "#FFFFFF",
+    "secondary": "#F0F2F8",
+    "on_secondary": "#0A1B3F",
+    "accent": "#0B357C",
+    "on_accent": "#FFFFFF",
+    "background": "#FFFFFF",
+    "card": "#F6F8FC",
+    "foreground": "#0A1B3F",
+    "muted": "#F0F2F8",
+    "muted_foreground": "#43537C",
+    "border": "rgb(10 27 63 / 0.14)",
+    "ring": "#0B357C"
+  },
+  "typography": {
+    "heading": "Cairo",
+    "body": "Cairo"
+  },
+  "radius": { "sm": "0.375rem", "md": "0.75rem", "lg": "1rem" },
+  "motion": { "fast": "150ms", "normal": "200ms", "slow": "600ms" },
+  "breakpoints": { "sm": "640px", "md": "768px", "lg": "1024px", "xl": "1440px" }
+}

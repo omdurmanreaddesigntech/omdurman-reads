@@ -2,10 +2,46 @@
   command = "npm run build"
   publish = "dist"
 
-# SPA fallback: office detail pages (and future legal pages) are client-side
-# routes. Netlify serves existing files first, so /assets/* immutable cache
-# and the JSON-LD entry point keep working; only unknown paths fall through.
+# Client-side routes are served the SPA shell (index.html) with HTTP 200 so
+# deep links resolve. Netlify serves existing files first, so /assets/*
+# immutable cache and the JSON-LD entry point keep working.
+#
+# Known client routes MUST be listed here BEFORE the 404 catch-all:
+#   - /offices/* covers every office detail page (unknown ids still 200 and
+#     show OfficeDetail's own not-found state - standard SPA behavior).
+#   - the legal pages below mirror src/data/legal.json `pages[].path`. KEEP
+#     THEM IN SYNC: adding/renaming a legal page requires a matching rule
+#     here, or that deep link returns 404.
+[[redirects]]
+  from = "/offices/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/privacy"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/terms"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ip"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/legal"
+  to = "/index.html"
+  status = 200
+
+# Everything else is a genuine 404: serve the SPA shell with a 404 status so
+# the client renders the styled NotFound page (App.jsx "*" route) and
+# crawlers index nothing. public/404.html remains as a static fallback for
+# requests the redirect engine does not rewrite.
 [[redirects]]
   from = "/*"
   to = "/index.html"
-  status = 200
+  status = 404

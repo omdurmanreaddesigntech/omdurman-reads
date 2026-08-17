@@ -2,8 +2,8 @@
  * JoinButton
  *
  * Purpose:
- * The site's primary "انضم إلينا" call to action, used in the hero and the
- * final join section.
+ * The site's primary "انضم إلينا" call to action, used in the final join
+ * section and the mobile-menu join item.
  *
  * Why it exists:
  * The official WhatsApp community link is not available yet, but the CTA
@@ -14,7 +14,9 @@
  * required, only src/config/site.js.
  *
  * Used by:
- * Hero.jsx, JoinUs.jsx, Navbar.jsx (mobile menu join item)
+ * Hero.jsx (`lg:hidden` - mobile/tablet only), JoinUs.jsx, Navbar.jsx
+ * (mobile-menu join item; the whole menu is lg:hidden). Never renders on
+ * desktop (owner request 2026-08-15).
  *
  * Data:
  * `label`  -  CTA text. `className`  -  styling from the caller.

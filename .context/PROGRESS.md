@@ -1,0 +1,19 @@
+# Progress Log
+
+Append-only. One line per change, newest last. Format: `date | file(s) | what changed | why/ref`.
+
+---
+
+- 2026-08-16 | `src/components/BackToTop.jsx` | Replaced window scroll listener with a zero-size sentinel + IntersectionObserver (600px root margin) | SCROLL_LISTENER HIGH fix (D-02N)
+- 2026-08-16 | `src/components/Navbar.jsx` | Replaced scroll listener + resize listener with IO: 4px sentinel for scrolled state, 40%-band observer for the scroll-spy | SCROLL_LISTENER HIGH fix (D-02N)
+- 2026-08-16 | `src/components/GoalCard.jsx`, `WhatWeDoCard.jsx`, `OfficeDetail.jsx` | `transition-all` → `transition-[transform,border-color,box-shadow]` (ring props on WhatWeDoCard) | TRANSITION_ALL HIGH fix (D-03N)
+- 2026-08-16 | `src/index.css`, `src/components/About.jsx` | New `--color-on-panel-deep` token; hardcoded white on the About slab → token with opacity modifiers | token purity + D-04N
+- 2026-08-16 | `src/index.css` | `text-rendering: optimizeLegibility` on body | sharper Arabic glyph edges
+- 2026-08-16 | `src/components/Navbar.jsx` | `focus-visible:outline-2 outline-offset-2 outline-ring` on brand/desktop links/mobile links/hamburger | visible keyboard focus (WCAG)
+- 2026-08-16 | `src/components/ErrorBoundary.jsx` | Capture default title at module scope; reset a stuck error title when a fresh (keyed) boundary mounts | stuck "حدث خطأ غير متوقع" tab title after navigating home (D-05N)
+- 2026-08-16 | `src/components/OfficeCard.jsx` | Added the GoalCard/WhatWeDoCard hover language: lift 4px, accent border tint, card shadow; explicit transition list | consistent card hover; TRANSITION_ALL compliance
+- 2026-08-16 | `design-system/omdurman-reads/tokens.json` + `tokens.light.json` | Machine-checkable token files for both themes | gate can now verify contrast/budget (was vacuous)
+- 2026-08-16 | `design-system/omdurman-reads/MASTER.md` | Shipped-token mirror of `.design-lock.md` | design-system persistence + gate reference
+- 2026-08-16 | `.context/DECISIONS.md` | D-00N glass + D-01N chip exceptions (owner-approved 2026-08-16), D-02N..D-05N | muaz-skill memory-system
+- 2026-08-16 | `src/data/offices.json` | Official social-media office copy added to `details[]` (intro, رؤيتنا/رسالتنا/أهدافنا, اختصاصات ومهام المكتب, أنشطة مخططة, دورنا باختصار). Emoji glyphs stripped per design rule; wording verbatim | client-supplied copy for مكتب السوشيال ميديا
+- 2026-08-16 | `GoalCard.jsx`, `OfficeCard.jsx`, `WhatWeDoCard.jsx`, `BackToTop.jsx` | transition lists: `transform` → `translate` | Tailwind v4 compiles `-translate-y-1`/`translate-y-*` to the CSS `translate` property, not `transform`; explicit lists omitting it made hover lifts / BackToTop slide jump instantly (the old `transition-all` masked this)

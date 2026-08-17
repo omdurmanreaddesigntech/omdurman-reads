@@ -2,8 +2,8 @@
  * Navbar
  *
  * Purpose:
- * Fixed (overlay) site header with the brand, section navigation, a desktop
- * join CTA, and a mobile menu.
+ * Fixed (overlay) site header with the brand, section navigation, and a
+ * mobile menu.
  *
  * Why it exists:
  * Navigation is the only stateful component: it owns the mobile menu's
@@ -18,9 +18,10 @@
  *
  * Data:
  * Reads `initiative.navigation` (src/data/initiative.json)  -  each item has
- * an anchor `id` and an Arabic `label`. The desktop CTA reuses
- * `initiative.hero.ctaLabel` and scrolls to the #join section (the official
- * WhatsApp link is still pending). The brand slot renders the official
+ * an anchor `id` and an Arabic `label`. The join CTA is mobile+tablet only
+ * (owner request 2026-08-15): the desktop bar shows no join button, and the
+ * mobile menu's join item is hidden on desktop by the panel's own `lg:hidden`.
+ * The official WhatsApp link is still pending). The brand slot renders the official
  * logo via BrandLogo (asset configured in src/config/site.js), sized h-10
  * here so the 3:2 JPEG stays compact in the fixed bar; BrandLogo frames it
  * in a white chip so the two-tone banner stays legible on the dark bar.
@@ -44,12 +45,23 @@
  * toggle (WCAG 2.4.3: focus never falls to <body>). A scroll-spy gives the
  * currently visible section's nav item the primary color and aria-current
  * (active link, WCAG 3.2.3).
+ *
+ * Scroll effects without scroll listeners:
+ * Both the "frosted on scroll" state and the scroll-spy use
+ * IntersectionObserver instead of window scroll listeners (no scroll
+ * listener per the anti-slop rule; IO is compositor-friendly and only
+ * fires on change). A zero-size sentinel at the document top (absolute
+ * against the initial containing block) flips `isScrolled` once the page
+ * passes a 4px root margin; each nav section is observed with a thin root
+ * band at 40% of the viewport, and the observer callback re-derives the
+ * active id from live geometry, preserving the old probe-line rule.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import initiative from '../data/initiative.json'
 import BrandLogo from './BrandLogo'
 import JoinButton from './JoinButton'
+import ThemeToggle from './ThemeToggle'
 
 const navigation = initiative.navigation
 
@@ -59,6 +71,7 @@ export default function Navbar() {
   const [activeId, setActiveId] = useState('top')
   const toggleRef = useRef(null)
   const headerRef = useRef(null)
+  const scrolledSentinelRef = useRef(null)
   const { pathname } = useLocation()
   const isHome = pathname === '/'
   // The active nav item is only meaningful on the landing page. Deriving it
@@ -67,15 +80,20 @@ export default function Navbar() {
   const shownActiveId = isHome ? activeId : 'top'
 
   // Transparent header over the hero turns into a frosted glass bar once the
-  // page scrolls. Setting the same boolean is a no-op render, so the passive
-  // listener is cheap: React bails out until the state actually flips across
-  // the 4px threshold. Anchor targets stay clear of this fixed bar via
-  // scroll-margin-top in index.css (base layer).
+  // page scrolls. The sentinel is a zero-size element at the document top
+  // (absolute against the initial containing block, so it never occupies
+  // flow); a 4px root margin keeps it "intersecting" while scrollY <= 4 and
+  // flips once the page scrolls past that line. IO only fires on change, so
+  // the same boolean flip is cheap with no scroll listener.
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 4)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const sentinel = scrolledSentinelRef.current
+    if (!sentinel) return undefined
+    const observer = new IntersectionObserver(
+      (entries) => setIsScrolled(!entries[0].isIntersecting),
+      { rootMargin: '4px 0px 0px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
   }, [])
 
   // Scrolled header: strong frosted glass. Lower opacity + heavy blur +
@@ -120,12 +138,15 @@ export default function Navbar() {
   }, [isMenuOpen, closeMenu])
 
   // Scroll-spy: the nav item of the section currently in view gets the
-  // active color. `top` has no real section (it is the page wrapper), so it
-  // is the default until a section's top crosses a probe line 40% down the
-  // viewport. Tops are measured with getBoundingClientRect so offsets stay
-  // correct regardless of wrapper ancestors (Reveal). The spy only runs on
-  // the landing page: detail pages have no sections, so there is nothing to
-  // spy on and `shownActiveId` falls back to "top" (the brand item).
+  // active color. The probe is a horizontal band at 40% of the viewport
+  // height (rootMargin -40% top / -60% bottom); a section is "active" when
+  // its top edge crosses that band. Tops are measured with
+  // getBoundingClientRect so offsets stay correct regardless of wrapper
+  // ancestors (Reveal). The observer re-derives the active id whenever any
+  // section enters or leaves the band (IO also re-evaluates on resize, so
+  // no resize listener is needed). The spy only runs on the landing page:
+  // detail pages have no sections, so there is nothing to spy on and
+  // `shownActiveId` falls back to "top" (the brand item).
   useEffect(() => {
     if (!isHome) return undefined
 
@@ -143,27 +164,37 @@ export default function Navbar() {
       setActiveId(current)
     }
 
+    const observer = new IntersectionObserver(
+      () => updateActive(),
+      { rootMargin: '-40% 0px -59% 0px', threshold: 0 },
+    )
+
+    for (const section of sections) observer.observe(section)
     updateActive()
-    window.addEventListener('scroll', updateActive, { passive: true })
-    window.addEventListener('resize', updateActive)
-    return () => {
-      window.removeEventListener('scroll', updateActive)
-      window.removeEventListener('resize', updateActive)
-    }
+    return () => observer.disconnect()
   }, [isHome])
 
   return (
-    <header
-      ref={headerRef}
-      className={`fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] ${headerClass}`}
-    >
+    <>
+      {/* Zero-size scroll sentinel at the document top (see the effect
+       * above): absolute against the initial containing block, so it stays
+       * at y=0 as the page scrolls and IO flips `isScrolled`. */}
+      <span
+        ref={scrolledSentinelRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute start-0 top-0 h-0 w-0"
+      />
+      <header
+        ref={headerRef}
+        className={`fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] ${headerClass}`}
+      >
       <nav
         aria-label="التنقل الرئيسي"
         className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3"
       >
         <Link
           to="/"
-          className="flex items-center text-h3 font-bold text-foreground transition-colors hover:text-primary"
+          className="flex items-center rounded-card text-h3 font-bold text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <BrandLogo className="h-10 w-auto" />
         </Link>
@@ -175,7 +206,7 @@ export default function Navbar() {
               <Link
                 to={`/#${item.id}`}
                 aria-current={shownActiveId === item.id ? 'true' : undefined}
-                className={`text-sm font-medium transition-colors hover:text-primary ${
+                className={`rounded-card text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   shownActiveId === item.id ? 'text-primary' : 'text-muted-ink'
                 }`}
               >
@@ -185,13 +216,15 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* Desktop CTA: scrolls to the join section (WhatsApp link pending). */}
-        <Link
-          to="/#join"
-          className="btn-primary hidden h-10 px-5 text-sm lg:inline-flex"
-        >
-          {initiative.hero.ctaLabel}
-        </Link>
+        {/* Desktop cluster: only the theme toggle remains (the desktop join
+         * CTA was removed per owner request 2026-08-15 - the join CTA is
+         * mobile-only now). The toggle sits inline-end on desktop; on
+         * mobile this whole cluster is hidden and the toggle lives at the
+         * bottom of the dropdown panel, so the bar keeps just the brand and
+         * the hamburger. */}
+        <div className="hidden items-center gap-2 lg:flex">
+          <ThemeToggle />
+        </div>
 
         {/* Mobile menu toggle */}
         <button
@@ -201,7 +234,7 @@ export default function Navbar() {
           aria-expanded={isMenuOpen}
           aria-controls="primary-menu"
           aria-label={isMenuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-card text-foreground transition-colors hover:bg-muted-surface lg:hidden"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-card text-foreground transition-colors hover:bg-muted-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
         >
           <svg
             viewBox="0 0 24 24"
@@ -244,13 +277,19 @@ export default function Navbar() {
           isMenuOpen ? 'visible translate-y-0' : 'invisible -translate-y-full'
         }`}
       >
-          <ul className="mx-auto max-w-6xl space-y-1 px-6 py-4 text-center">
+          <ul className="mx-auto max-w-6xl space-y-1 px-6 py-2 text-center">
             {navigation.map((item) => (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                /* The join CTA shows on mobile and tablet only: this panel
+                 * is lg:hidden, so the item disappears with the whole menu
+                 * on desktop (owner request 2026-08-15). */
+              >
                 {item.id === 'join' ? (
-                  /* Join is a primary button, not a scroll link: it opens the
-                   * WhatsApp community once the official URL is configured in
-                   * site.js (JoinButton handles the pending placeholder). */
+                  /* Join is a primary button, not a scroll link: it opens
+                   * the WhatsApp community once the official URL is
+                   * configured in site.js (JoinButton handles the pending
+                   * placeholder). */
                   <JoinButton
                     label={item.label}
                     onClick={closeMenu}
@@ -261,7 +300,7 @@ export default function Navbar() {
                     to={`/#${item.id}`}
                     onClick={closeMenu}
                     aria-current={shownActiveId === item.id ? 'true' : undefined}
-                    className={`block rounded-card px-3 py-3 text-base font-medium transition-colors hover:bg-muted-surface ${
+                    className={`block rounded-card px-3 py-1.5 text-base font-medium transition-colors hover:bg-muted-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                       shownActiveId === item.id ? 'text-primary' : 'text-foreground'
                     }`}
                   >
@@ -271,7 +310,16 @@ export default function Navbar() {
               </li>
             ))}
           </ul>
+          {/* Bottom bar: the theme toggle (moved off the mobile bar into
+           * the panel per owner request 2026-08-14) sits centered below the
+           * nav items with minimal vertical space (no divider line - owner
+           * request 2026-08-14). The panel itself is bg-background, so the
+           * toggle's own hover/focus surfaces adapt to both themes. */}
+          <div className="flex items-center justify-center px-6 py-0.5">
+            <ThemeToggle />
+          </div>
       </div>
-    </header>
+      </header>
+    </>
   )
 }

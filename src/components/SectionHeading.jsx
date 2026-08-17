@@ -24,7 +24,7 @@
 export default function SectionHeading({ title, className }) {
   return (
     <div className={className}>
-      <h2 className="text-h2 font-bold text-foreground">{title}</h2>
+      <h2 className="text-h2 font-bold text-heading">{title}</h2>
     </div>
   )
 }

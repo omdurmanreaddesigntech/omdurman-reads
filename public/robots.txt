@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+# Sitemap deferred until the production domain is confirmed (see README
+# "Client-supplied content still required"). Add:
+# Sitemap: https://<production-domain>/sitemap.xml

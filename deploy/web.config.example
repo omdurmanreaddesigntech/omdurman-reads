@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IIS template for the أمدرمان تقرأ SPA (static React Router app).
+
+  USAGE (Windows / IIS):
+  1. Publish ONLY the built site: copy the contents of dist/ into the IIS
+     site's physical path. NEVER point an IIS site at this repo's root
+     (that exposes src/, node_modules/, package.json, .git, ...) and never
+     at a drive root such as C:\ (that lists the whole drive when
+     directory browsing is on).
+  2. Install the free "URL Rewrite" module (Web Platform Installer) -
+     without it IIS returns a 500 config error for the <rewrite> section.
+  3. Copy this file into the publish folder AS `web.config`.
+  4. Configure the site binding as HTTPS (HSTS and upgrade-insecure-requests
+     assume https). Prefer a root site, not a virtual subdirectory: the
+     app's in-page links are root-relative ("/", "/#id") like the
+     Netlify config.
+
+  KEEPING THIS FILE OUT OF public/: it lives in deploy/ on purpose.
+  Netlify serves everything under public/ and would expose /web.config
+  on the deployed site; IIS consumes it as configuration instead.
+
+  SECURITY HEADERS note: the CSP lives ONLY in public/_headers (Netlify
+  applies it on the deployed site). It is not duplicated here because the
+  pinned sha256 of the theme boot script in index.html would drift between
+  the two configs. If you must enforce a CSP on IIS, copy the exact CSP
+  string from public/_headers - never "improve" it independently.
+
+  BEHAVIOUR DIFFERENCE vs Netlify: this rewrite serves index.html with a
+  200 status for unknown paths (standard SPA behaviour; the client renders
+  the styled NotFound page). Netlify additionally returns a real HTTP 404
+  via netlify.toml - IIS cannot reproduce that status with a plain
+  rewrite, which is acceptable for local/on-prem hosting.
+-->
+<configuration>
+  <system.webServer>
+    <!-- Unknown paths fall back to the SPA shell (client renders NotFound). -->
+    <rewrite>
+      <rules>
+        <rule name="SPA fallback to index.html" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+    </rewrite>
+
+    <defaultDocument>
+      <files>
+        <clear />
+        <add value="index.html" />
+      </files>
+    </defaultDocument>
+
+    <!-- Directory listing would leak the publish folder (and any mistake that
+         points the site at the project/drive root). Keep it off. -->
+    <directoryBrowse enabled="false" />
+
+    <!-- The SPA shell must never be cached stale; hashed /assets stay immutable. -->
+    <staticContent>
+      <clientCache cacheControlMode="NoCache" />
+    </staticContent>
+
+    <!-- Security headers mirroring public/_headers (minus the Netlify-only
+         CSP / Trusted Types, which live only in public/_headers). -->
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Content-Type-Options" />
+        <add name="X-Content-Type-Options" value="nosniff" />
+        <remove name="X-Frame-Options" />
+        <add name="X-Frame-Options" value="DENY" />
+        <remove name="Referrer-Policy" />
+        <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />
+        <remove name="Permissions-Policy" />
+        <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=(), interest-cohort=()" />
+        <remove name="Cross-Origin-Resource-Policy" />
+        <add name="Cross-Origin-Resource-Policy" value="same-origin" />
+      </customHeaders>
+    </httpProtocol>
+  </system.webServer>
+
+  <!-- Hashed build assets are immutable for a year (matches public/_headers). -->
+  <location path="assets">
+    <system.webServer>
+      <staticContent>
+        <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" cacheControlCustom="public" />
+      </staticContent>
+    </system.webServer>
+  </location>
+</configuration>

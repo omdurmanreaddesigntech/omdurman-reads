@@ -11,6 +11,8 @@
  * (book, library, conversation, hands, pen, code). Keeping the SVG paths
  * in one map avoids an icon library dependency for six small icons, and
  * lets cards reference an icon by a plain string from the JSON data.
+ * `arrow-up` is a UI icon (BackToTop) added to the same map so the
+ * component stays the single icon source.
  *
  * Used by:
  * WhatWeDoCard.jsx, Hero.jsx (both pass an icon key from the data).
@@ -63,6 +65,12 @@ const icons = {
       <path d="M8 8l-4 4 4 4" />
       <path d="M16 8l4 4-4 4" />
       <path d="M13 4l-2 16" />
+    </>
+  ),
+  'arrow-up': (
+    <>
+      <path d="M12 19V5" />
+      <path d="M5 12l7-7 7 7" />
     </>
   ),
 }
