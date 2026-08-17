@@ -186,7 +186,7 @@ export default function Navbar() {
       />
       <header
         ref={headerRef}
-        className={`fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] ${headerClass}`}
+        className={`fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300 ${headerClass}`}
       >
       <nav
         aria-label="التنقل الرئيسي"
