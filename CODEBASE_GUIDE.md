@@ -460,7 +460,7 @@ committed in git (`c3e4d2e`), so this is fully reversible.
 }
 ```
 
-### 7.3 `src/data/offices.json` (207 lines)
+### 7.3 `src/data/offices.json` (316 lines)
 
 ```jsonc
 {
@@ -475,19 +475,19 @@ committed in git (`c3e4d2e`), so this is fully reversible.
   "items": [{
     "id",                        // detail-page slug -> /offices/<id>
     "name", "description",
-    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media + activities + media
+    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media + activities + media + membership + social
       { "type": "paragraph", "text": "..." },
       { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
       { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
     ],                           // empty [] for offices whose copy is not yet supplied
     "leaders": [{ "name", "role" }]   // empty [] = unconfirmed, renders name-only
-  }]                                // 9 offices
+  }]                                // 10 offices
 }
 ```
 
 Rules: `leaders` must be an array (may be empty). Office ids: executive,
-finance, membership, tech-design, media, libraries, social-media, projects,
-activities. Verified leadership: tech-design (آسيا عبد الباقي / رئيس
+finance, membership, social, tech-design, media, libraries, social-media,
+projects, activities. Verified leadership: tech-design (آسيا عبد الباقي / رئيس
 المكتب، معاذ الدليل / نائب رئيس المكتب) and finance (فاطمة سيف / المدير).
 مظفر متوكل is NOT the current head and must not be added. Display name of
 the tech-design office is **مكتب التصميم والتقنية** (renamed per official
@@ -631,8 +631,8 @@ officially confirmed names. Empty array renders name-only. The header on
 Edit `offices.json.items[].details` with structured blocks
 (`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
 the `/offices/<id>` page (OfficeDetail). Official client copy already
-exists for finance + tech-design + social-media + activities + media (verbatim, never
-paraphrase). Copy for the other four offices must come from the initiative;
+exists for finance + tech-design + social-media + activities + media + membership + social (verbatim, never
+paraphrase). Copy for the other three offices must come from the initiative;
 empty `[]` renders the description-only page  -  never invent it. To
 reorder offices or change a detail-page slug, edit the `items[]` order /
 `id` values - `OfficeDetail`'s prev/next navigation and `OfficeCard`'s link
@@ -1026,7 +1026,7 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media + activities + media; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
+| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media + activities + media + membership + social; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
 | 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
 | 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
 | 14 | English name | CLIENT_REQUIRED / NOT CONFIRMED | docs + config later |
@@ -1057,7 +1057,7 @@ snapshot showing zero removed lines (no existing line altered).
 ### 2026-08-16 documentation refresh
 Brought this guide in sync with the working tree: Navbar IO observers (no
 scroll listeners), the minimal footer (chips removed), `useTheme` as a
-custom hook, the lazy-loaded detail pages, 9 offices + social-media detail
+custom hook, the lazy-loaded detail pages, 10 offices + social-media detail
 copy, the logo now PROVIDED, Muaz-v4 quality gate, the real Netlify
 redirect semantics (known routes 200 + catch-all 404), the sha256-pinned
 theme boot script in the CSP, and updated line references throughout.
