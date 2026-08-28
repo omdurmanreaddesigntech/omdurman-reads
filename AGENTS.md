@@ -24,7 +24,7 @@ Arabic-first (RTL) public landing site for a community reading initiative in Omd
 
 ## Content status
 - Verified: tech & design office leaders (آسيا عبد الباقي رئيس المكتب، معاذ الدليل نائب رئيس المكتب). مظفر متوكل is NOT current head. Finance office: فاطمة سيف (المدير). Office name: مكتب التصميم والتقنية (renamed from المكتب التقني والتصميم per official copy 2026-08-13).
-- Official office detail copy exists for: finance + tech-design + social-media + activities + media + membership + social (`offices.json.items[].details`, structured blocks: paragraph/heading/list). Remaining empty: executive, libraries, projects.
+- Official office detail copy exists for all 10 offices (`offices.json.items[].details`, structured blocks: paragraph/heading/list).
 - Handoff list: `src/data/contentStatus.js` is the internal manifest (CLIENT_REQUIRED / PROVISIONAL / NONE_PROVIDED) - never import it, never invent what it marks. README "Client-supplied content still required" mirrors it.
 - Pending client data: WhatsApp link, Facebook/Instagram URLs, contact email + phone, origin story, domain, English name. Logo: PROVIDED (JPEG + WebP wired via `brandAssets`; a transparent PNG/SVG remains the preferred final asset). Vision/mission/goals/tagline + remaining office `details[]` = provisional wording (internal TODO notes only, never public).
 

@@ -34,7 +34,7 @@ export const contentStatus = {
   goals: 'PROVISIONAL',
   whatWeDo: 'PROVISIONAL',
   tagline: 'PROVISIONAL',
-  officeDetails: 'PROVISIONAL',
+  officeDetails: 'PROVIDED',
   footerDesign: 'PROVISIONAL',
   legalPages: 'PROVISIONAL',
   achievements: 'NONE_PROVIDED',

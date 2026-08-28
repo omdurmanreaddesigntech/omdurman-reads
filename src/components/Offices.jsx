@@ -20,9 +20,8 @@
  * ({ title, intro[], closing, readMoreLabel, detailLabels, items[] }), the
  * single source of truth for office data. Each item carries an `id` (the
  * detail-page slug), `name`, `description`, structured `details[]` blocks
- * for the detail page (official client copy for finance + tech-design +
- * social-media + activities + media + membership + social; empty `[]` for
- * executive, libraries, projects until supplied), and confirmed `leaders[]`.
+ * for the detail page (official client copy for all 10 offices), and
+ * confirmed `leaders[]`.
  * The first item (المكتب التنفيذي) is the head of the initiative and
  * renders on its own centered row; the remaining offices form the branch
  * grid. The "اقرأ المزيد" link routes to /offices/<office.id> (see

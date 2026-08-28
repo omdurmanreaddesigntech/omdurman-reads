@@ -460,7 +460,7 @@ committed in git (`c3e4d2e`), so this is fully reversible.
 }
 ```
 
-### 7.3 `src/data/offices.json` (316 lines)
+### 7.3 `src/data/offices.json` (427 lines)
 
 ```jsonc
 {
@@ -475,7 +475,7 @@ committed in git (`c3e4d2e`), so this is fully reversible.
   "items": [{
     "id",                        // detail-page slug -> /offices/<id>
     "name", "description",
-    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media + activities + media + membership + social
+    "details": [                 // detail-page blocks; official copy for all 10 offices
       { "type": "paragraph", "text": "..." },
       { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
       { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
@@ -630,11 +630,10 @@ officially confirmed names. Empty array renders name-only. The header on
 ### Add per-office detail-page copy
 Edit `offices.json.items[].details` with structured blocks
 (`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
-the `/offices/<id>` page (OfficeDetail). Official client copy already
-exists for finance + tech-design + social-media + activities + media + membership + social (verbatim, never
-paraphrase). Copy for the other three offices must come from the initiative;
-empty `[]` renders the description-only page  -  never invent it. To
-reorder offices or change a detail-page slug, edit the `items[]` order /
+the `/offices/<id>` page (OfficeDetail). Official client copy exists for
+all 10 offices (verbatim, never paraphrase). Empty `[]` renders the
+description-only page - never invent it. To reorder offices or change a
+detail-page slug, edit the `items[]` order /
 `id` values - `OfficeDetail`'s prev/next navigation and `OfficeCard`'s link
 derive from them automatically.
 
@@ -739,15 +738,15 @@ zone was deleted - see section 17).
 8. **`contentStatus.js`** is intentionally unreferenced; AGENTS.md and the
    README handoff mirror it. Do not import it.
 9. **JSON cannot carry comments**; schemas live in section 7 of this guide.
-10. **Build sizes** (2026-08-27, fresh `npm run build`): JS 281.07 kB
-    (gzip 87.22 kB), CSS 44.32 kB (gzip 8.03 kB), HTML 3.66 kB (gzip
+10. **Build sizes** (2026-08-28, fresh `npm run build`): JS 295.76 kB
+    (gzip 90.85 kB), CSS 44.32 kB (gzip 8.03 kB), HTML 3.66 kB (gzip
     1.43 kB) - under QD targets (200/50 kB gzip). Lazy chunks:
     OfficeDetail 4.57 kB (gzip 1.47 kB), LegalPage 2.18 kB (gzip
     0.87 kB). The unreferenced manifest contributes nothing to the
     bundle. (2026-08-13 baseline: JS 222.22 kB / gzip 68.88 kB, CSS
     36.25 kB / gzip 6.79 kB; the growth reflects the features added
     since: theme toggle + view transition, IO navbar, lazy detail pages,
-    social-media office copy.)
+    official copy for all 10 offices.)
 11. **Git state**: 13 commits at the audit baseline; the working tree was
     then consolidated into three commits (dev-only deletions, audit-era
     content pass, docs + infra baseline). AGENTS.md, .design-lock.md,
@@ -1026,7 +1025,7 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media + activities + media + membership + social; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
+| 11 | Per-office detail copy (`details[]`) | Official for all 10 offices | `offices.json.items[].details` (structured blocks; verbatim) |
 | 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
 | 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
 | 14 | English name | CLIENT_REQUIRED / NOT CONFIRMED | docs + config later |
@@ -1081,3 +1080,13 @@ the stale gitignored dev logs (`dev-server-err.log`, `dev-server.log`,
 `preview.log`, `preview2.log` - historical artifacts of the 2026-08-13/14
 demo-gallery era; the duplicate-key warnings in them came from the deleted
 galleries, not production). No application logic changed.
+
+### 2026-08-28 verification sweep
+Official copy added for the last three offices (projects, libraries,
+social-media) - all 10 offices now carry `details[]`; `officeDetails`
+flipped to `PROVIDED` in the manifest. Fresh gates: `npm run lint` CLEAN,
+`npm run build` SUCCESS (62 modules, JS gzip 90.85 kB - within the 91 kB
+initial budget), `anti_slop.py --fail-on HIGH` exit 0 (the 2 MEDIUM hits
+are the documented D-00N/D-01N exceptions), `quality_gate.py --fail-on
+HIGH` PASS (tokens + contrast + budget). Refreshed section 13.10 build
+sizes and the section 18 ledger row 11. No application logic changed.
