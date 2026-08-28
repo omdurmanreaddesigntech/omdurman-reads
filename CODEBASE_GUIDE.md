@@ -475,7 +475,7 @@ committed in git (`c3e4d2e`), so this is fully reversible.
   "items": [{
     "id",                        // detail-page slug -> /offices/<id>
     "name", "description",
-    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media
+    "details": [                 // detail-page blocks; official copy for finance + tech-design + social-media + activities + media
       { "type": "paragraph", "text": "..." },
       { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
       { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
@@ -631,8 +631,8 @@ officially confirmed names. Empty array renders name-only. The header on
 Edit `offices.json.items[].details` with structured blocks
 (`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
 the `/offices/<id>` page (OfficeDetail). Official client copy already
-exists for finance + tech-design + social-media (verbatim, never
-paraphrase). Copy for the other six offices must come from the initiative;
+exists for finance + tech-design + social-media + activities + media (verbatim, never
+paraphrase). Copy for the other four offices must come from the initiative;
 empty `[]` renders the description-only page  -  never invent it. To
 reorder offices or change a detail-page slug, edit the `items[]` order /
 `id` values - `OfficeDetail`'s prev/next navigation and `OfficeCard`'s link
@@ -1026,7 +1026,7 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
+| 11 | Per-office detail copy (`details[]`) | Official for finance + tech-design + social-media + activities + media; PROVISIONAL/empty elsewhere | `offices.json.items[].details` (structured blocks; verbatim) |
 | 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
 | 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
 | 14 | English name | CLIENT_REQUIRED / NOT CONFIRMED | docs + config later |
