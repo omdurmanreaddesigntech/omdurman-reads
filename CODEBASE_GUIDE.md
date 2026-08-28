@@ -739,12 +739,15 @@ zone was deleted - see section 17).
 8. **`contentStatus.js`** is intentionally unreferenced; AGENTS.md and the
    README handoff mirror it. Do not import it.
 9. **JSON cannot carry comments**; schemas live in section 7 of this guide.
-10. **Build sizes** (2026-08-13, post demo-zone deletion): JS 222.22 kB
-    (gzip 68.88 kB), CSS 36.25 kB (gzip 6.79 kB) - under QD targets
-    (200/50 kB gzip). The unreferenced manifest contributes nothing to
-    the bundle. Deleting the dev-only galleries also shrank the CSS
-    (~19 kB): their utility classes had been feeding Tailwind's content
-    scan.
+10. **Build sizes** (2026-08-27, fresh `npm run build`): JS 281.07 kB
+    (gzip 87.22 kB), CSS 44.32 kB (gzip 8.03 kB), HTML 3.66 kB (gzip
+    1.43 kB) - under QD targets (200/50 kB gzip). Lazy chunks:
+    OfficeDetail 4.57 kB (gzip 1.47 kB), LegalPage 2.18 kB (gzip
+    0.87 kB). The unreferenced manifest contributes nothing to the
+    bundle. (2026-08-13 baseline: JS 222.22 kB / gzip 68.88 kB, CSS
+    36.25 kB / gzip 6.79 kB; the growth reflects the features added
+    since: theme toggle + view transition, IO navbar, lazy detail pages,
+    social-media office copy.)
 11. **Git state**: 13 commits at the audit baseline; the working tree was
     then consolidated into three commits (dev-only deletions, audit-era
     content pass, docs + infra baseline). AGENTS.md, .design-lock.md,
@@ -810,9 +813,12 @@ reduced-motion. بوابة Muaz-v4: النتيجة المرجوة >= 128/160.
    HIGH` must be CLEAN (owner-approved exceptions D-00N/D-01N are MEDIUM
    only: navbar frosted glass, theme-toggle label chip; a new MEDIUM+ hit
    blocks shipping) + `python scripts/quality_gate.py <src> --tokens
-   design-system/omdurman-reads/tokens.json --stack react` must PASS tokens
-   + budget (target >= 128/160; 160 is a perfect design). Gate scripts live
-   in the muaz-skill (`~/.config/opencode/skills/muaz-skill/scripts/`).
+   design-system/omdurman-reads/tokens.json --stack react --fail-on HIGH`
+   must PASS tokens + budget (target >= 128/160; 160 is a perfect design).
+   The `--fail-on HIGH` on BOTH scripts is what lets the two
+   owner-approved MEDIUM exceptions pass; the default `--fail-on MEDIUM`
+   fails on them (verified 2026-08-27). Gate scripts live in the muaz-skill
+   (`C:\Users\muaza\Desktop\Tools\muaz-skill\scripts\`).
 4. Manual RTL spot check at ~375 / 768 / 1024 / 1440 (header, cards, menu,
    reveal motion).
 5. WCAG AA spot checks: contrast from the lock palette, focus-visible,
@@ -820,12 +826,15 @@ reduced-motion. بوابة Muaz-v4: النتيجة المرجوة >= 128/160.
 6. No behavior-change proof: any documentation pass must show zero existing
    code lines modified (see the verification method used for this guide).
 
-Automated checks that currently pass (verified 2026-08-16): one `h1`
+Automated checks that currently pass (re-verified 2026-08-27): one `h1`
 (Hero.jsx:61), `h2` per section, heading order intact, skip link first
 focusable (App.jsx:167-172), no `contentStatus` import in components, no
 `og:url`/canonical/sitemap, no em-dashes in src/docs, no
 `dangerouslySetInnerHTML`/`eval`, `rel=noopener noreferrer` on external
-links.
+links. Fresh gate run 2026-08-27: `npm run lint` CLEAN, `npm run build`
+SUCCESS (62 modules), `anti_slop.py --fail-on HIGH` exit 0 (2 MEDIUM =
+the D-00N/D-01N exceptions), `quality_gate.py --fail-on HIGH` PASS
+(tokens + contrast + 91 kB initial budget).
 
 ---
 
@@ -1057,3 +1066,18 @@ and synced AGENTS.md + README (logo status, office copy list, footer
 chips). No application logic changed.
 Verification: `npm run lint` + `npm run build` clean; `git diff --stat`
 shows edits limited to docs and comments.
+
+### 2026-08-27 verification sweep
+Fresh gates after a read-only codebase analysis: `npm run lint` CLEAN,
+`npm run build` SUCCESS (62 modules), `anti_slop.py --fail-on HIGH` exit 0
+(the 2 MEDIUM hits are the documented D-00N/D-01N exceptions),
+`quality_gate.py --fail-on HIGH` PASS (tokens + contrast + 91 kB initial
+budget). Corrected section 15: the quality_gate invocation now carries
+`--fail-on HIGH` (the default MEDIUM fails on the owner-approved
+exceptions) and the scripts path points at
+`C:\Users\muaza\Desktop\Tools\muaz-skill\scripts\`. Refreshed section 13.10
+build sizes and the section 15 automated-checks verification date. Deleted
+the stale gitignored dev logs (`dev-server-err.log`, `dev-server.log`,
+`preview.log`, `preview2.log` - historical artifacts of the 2026-08-13/14
+demo-gallery era; the duplicate-key warnings in them came from the deleted
+galleries, not production). No application logic changed.
