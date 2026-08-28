@@ -103,7 +103,7 @@ src/
 │   ├── WhatWeDoCard.jsx
 │   ├── Offices.jsx         #   مكاتبنا (org chart)
 │   ├── OfficeCard.jsx
-│   ├── OfficeDetail.jsx   #   /offices/:id page (lazy-loaded; driven by offices.json + officeDetails.json)
+│   ├── OfficeDetail.jsx   #   /offices/:id page (lazy-loaded; driven by offices.json)
 │   ├── LegalPage.jsx      #   legal/footer pages (lazy-loaded)
 │   ├── NotFound.jsx       #   "*" route: real 404 + quick links
 │   ├── BackToTop.jsx      #   fixed back-to-top button after scroll
@@ -117,8 +117,7 @@ src/
 ├── data/                   # content source of truth (JSON)
 │   ├── initiative.json     #   name, descriptor, tagline, nav, hero, about, vision, mission, whatWeDo, future, join
 │   ├── goals.json          #   أهدافنا: { title, items[] } (proposed wording, see below)
-│   ├── offices.json        #   مكاتبنا: intro, closing, offices + leaders, labels (grid data)
-│   ├── officeDetails.json  #   per-office detail-page copy (details[]), split out of offices.json so the landing bundle stays small
+│   ├── offices.json        #   مكاتبنا: intro, closing, offices + leaders, detail copy + labels
 │   └── contentStatus.js    #   internal manifest of client-required content (never imported)
 ├── App.jsx                 # routing root: shared shell + <Routes> (/ , /offices/:id, *)
 ├── main.jsx                # React entry + @fontsource imports + BrowserRouter
@@ -149,7 +148,7 @@ Change **content only** in these files - never in components:
 | Initiative descriptor (e.g. "مبادرة مجتمعية تطوعية") | `src/data/initiative.json` -> `descriptor` |
 | Goals | `src/data/goals.json` |
 | Offices + leadership | `src/data/offices.json` |
-| Office detail-page copy (per-office `details[]`) | `src/data/officeDetails.json` -> `items[].details` (official for all 10 offices) |
+| Office detail-page copy (per-office `details[]`) | `src/data/offices.json` -> `items[].details` (official for all 10 offices) |
 | WhatsApp community link | `src/config/site.js` -> `siteConfig.whatsappCommunityUrl` |
 | Facebook / Instagram URLs | `src/config/site.js` -> `siteConfig.social` |
 | Contact email / phone | `src/config/site.js` -> `siteConfig.contact` (no consumer since the footer chips were removed; kept as client placeholders) |
@@ -181,7 +180,7 @@ no component rewrite should be needed.
 - [ ] Approved mission wording -> `src/data/initiative.json` -> `mission.paragraphs` (current copy is provisional)
 - [ ] Approved goals wording -> `src/data/goals.json` -> `items` (current copy is provisional)
 - [ ] Approved activity-areas wording -> `src/data/initiative.json` -> `whatWeDo.items` (current copy is provisional)
-- [x] Per-office detail-page copy -> `src/data/officeDetails.json` -> `items[].details` (official copy supplied for all 10 offices)
+- [x] Per-office detail-page copy -> `src/data/offices.json` -> `items[].details` (official copy supplied for all 10 offices)
 - [ ] Official slogan/tagline -> `src/data/initiative.json` -> `tagline` (current line is proposed, not approved)
 - [ ] Footer layout decision -> **done: minimal footer** (copyright + legal links; logo and quick nav removed per owner request, 2026-08-13) applied to `src/components/Footer.jsx`; gallery files deleted pre-ship
 - [ ] Official legal copy (privacy / terms / IP / liability) -> `src/data/legal.json` -> pages `/privacy`, `/terms`, `/ip`, `/legal` (current copy is provisional placeholder text, must be replaced with the initiative's official wording before the site is promoted)

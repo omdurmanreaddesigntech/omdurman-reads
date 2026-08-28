@@ -66,7 +66,7 @@ index.html (lang=ar dir=rtl, JSON-LD, noindex-free head)
                  Hero             (single h1; 3 area chips; mobile-only JoinButton)
                  7x <Reveal>      (IntersectionObserver fade+lift)
                      About, Vision, Goals, WhatWeDo, Offices, Future, JoinUs
-            - "/offices/:officeId"  OfficeDetail (lazy; reads offices.json + officeDetails.json by id)
+            - "/offices/:officeId"  OfficeDetail (lazy; reads offices.json by id)
             - legal paths (from legal.json)  LegalPage (lazy)
             - "*"                   NotFound
             Footer               (minimal: copyright + legal links)
@@ -142,8 +142,7 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `src/config/site.js` | `siteConfig`, `brandAssets`, `isWhatsappAvailable()` |
 | `src/data/initiative.json` | name, descriptor, copyright, tagline, navigation, hero, about, vision, mission, whatWeDo, future, join |
 | `src/data/goals.json` | Goals section: `{ title, items[] }` |
-| `src/data/offices.json` | Offices grid + detail-page chrome: `{ title, intro[], closing, readMoreLabel, detailLabels, items[] }`; each item has `id` (detail slug), `name`, `description`, `leaders[]` (details moved to officeDetails.json) |
-| `src/data/officeDetails.json` | Per-office detail-page copy: `{ items: [{ id, details[] }] }`; 10 blocks per office (رؤية/رسالة/أهداف/اختصاصات ومهام/أهم الأنشطة). Split out of offices.json so the official copy loads only with the lazy OfficeDetail chunk |
+| `src/data/offices.json` | Offices section + detail pages: `{ title, intro[], closing, readMoreLabel, detailLabels, items[] }`; each item has `id` (detail slug), `name`, `description`, `icon`, `details[]`, `leaders[]` |
 | `src/data/legal.json` | Legal/footer pages: `{ title, backLabel, pages[] }`; each page has `id`, `path` (route slug), `label`, `description`, `intro`, `sections[]` (heading + paragraphs[]). Provisional copy (see section 18) |
 | `src/data/contentStatus.js` | Dev-only content manifest (never imported; see section 18) |
 | `src/components/Navbar.jsx` | Fixed header, scrolled glass state, mobile menu, theme toggle (desktop beside CTA / mobile beside hamburger) |
@@ -153,7 +152,7 @@ and identity ONLY in `src/config/site.js`, colors/type/spacing ONLY in
 | `src/components/Goals.jsx` + `GoalCard.jsx` | 6 quiet cards, hairline border, no numbers (owner-selected 06) |
 | `src/components/WhatWeDo.jsx` + `WhatWeDoCard.jsx` | Bento grid of 6 activity areas |
 | `src/components/Offices.jsx` + `OfficeCard.jsx` | 6 office cards; confirmed leadership only; "اقرأ المزيد" links to detail page |
-| `src/components/OfficeDetail.jsx` | `/offices/:officeId` page: name, description, `details[]` (from officeDetails.json), confirmed leadership, prev/next nav, not-found state; sets per-office title/meta |
+| `src/components/OfficeDetail.jsx` | `/offices/:officeId` page: name, description, optional `details[]`, confirmed leadership, prev/next nav, not-found state; sets per-office title/meta |
 | `src/components/LegalPage.jsx` | Legal pages `/privacy`, `/terms`, `/ip`, `/legal` (paths from `legal.json`): label, intro, sections; not-found state; sets per-page title/meta |
 | `src/components/Future.jsx` | إلى أين نتجه؟ forward direction |
 | `src/components/JoinUs.jsx` | Conversion climax; primary WhatsApp CTA |
@@ -197,7 +196,7 @@ App.jsx
        WhatWeDoCard -> Icon
      Offices    -> SectionHeading, OfficeCard, offices.json
        OfficeCard -> react-router (Link); office id prop for the detail route
-     OfficeDetail (lazy) -> react-router (Link/useParams), offices.json, officeDetails.json, initiative.json
+     OfficeDetail (lazy) -> react-router (Link/useParams), offices.json, initiative.json
      LegalPage  (lazy) -> react-router (Link), legal.json, initiative.json
      Future     -> SectionHeading, initiative.json
      JoinUs     -> SectionHeading, JoinButton, initiative.json
@@ -219,7 +218,7 @@ App.jsx
 | Goals | goals.json | `title`, `items[]` |
 | WhatWeDo | initiative.json | `whatWeDo.title/intro/items[]` (bento grid is position-based and assumes exactly 6 items: index 0 = lead `lg:col-span-4`, indexes 1-4 = `lg:col-span-2`, last = full-width `lg:col-span-6`; a 7th item would leave holes in the `lg:grid-cols-6` grid) |
 | Offices | offices.json | `title`, `intro[]`, `closing`, `readMoreLabel`, `items[]` |
-| OfficeDetail | offices.json + officeDetails.json + initiative.json | `items[]` (find by `id`), `detailLabels`, `name`, `description`, `leaders[]`, `officeDetails.items[]` (find by `id` -> `details[]`), `initiative.name` |
+| OfficeDetail | offices.json + initiative.json | `items[]` (find by `id`), `detailLabels`, `name`, `description`, `details[]`, `leaders[]`, `initiative.name` |
 | LegalPage | legal.json + initiative.json | `pages[]` (find by `id`), `backLabel`, `label`, `description`, `intro`, `sections[]`, `initiative.name` |
 | Future | initiative.json | `future.*` |
 | JoinUs | initiative.json | `join.*` |
@@ -386,9 +385,8 @@ under reduced motion. The skip link jumps to `#main`.
 ### 6.8 Office detail page (routing)
 The office card's "اقرأ المزيد" is a `<Link to="/offices/<office.id>">`.
 `App.jsx` routes `/offices/:officeId` to `OfficeDetail` (lazy), which finds
-the office in `offices.json` by `:officeId` and its `details[]` in
-`officeDetails.json` by the same id. Found: it renders the office
-name, description, the `details[]` blocks, confirmed `leaders[]`, and prev/next
+the office in `offices.json` by `:officeId`. Found: it renders the office
+name, description, optional `details[]`, confirmed `leaders[]`, and prev/next
 links built from the data order; a `useEffect` sets `document.title` and the
 meta description to the office. Not found (unknown id): the page stays on
 the URL and renders the `detailLabels` not-found state with a link back to
@@ -462,7 +460,7 @@ committed in git (`c3e4d2e`), so this is fully reversible.
 }
 ```
 
-### 7.3 `src/data/offices.json` (grid data)
+### 7.3 `src/data/offices.json` (427 lines)
 
 ```jsonc
 {
@@ -476,7 +474,12 @@ committed in git (`c3e4d2e`), so this is fully reversible.
   },
   "items": [{
     "id",                        // detail-page slug -> /offices/<id>
-    "name", "description",       // card + detail-page lead paragraph
+    "name", "description",
+    "details": [                 // detail-page blocks; official copy for all 10 offices
+      { "type": "paragraph", "text": "..." },
+      { "type": "heading", "text": "..." },       // vision / mission / goals / tasks
+      { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
+    ],                           // empty [] for offices whose copy is not yet supplied
     "leaders": [{ "name", "role" }]   // empty [] = unconfirmed, renders name-only
   }]                                // 10 offices
 }
@@ -486,42 +489,14 @@ Rules: `leaders` must be an array (may be empty). Office ids: executive,
 finance, membership, social, tech-design, media, libraries, social-media,
 projects, activities. Verified leadership: tech-design (آسيا عبد الباقي / رئيس
 المكتب، معاذ الدليل / نائب رئيس المكتب) and finance (فاطمة سيف / المدير).
-مظفر متوكل is NOT the current head and must not be added. Display names per
-the official org chart (2026-08-28): مكتب الإدارة (was المكتب التنفيذي),
-مكتب شؤون العضوية (was مكتب العضوية), مكتب التقنية والتصميم (was مكتب
-التصميم والتقنية), مكتب الإعلام والعلاقات العامة (was المكتب الإعلامي);
-the rest are unchanged. `description` is the client's official نبذة, rendered
-verbatim on the card and as the detail-page lead paragraph.
+مظفر متوكل is NOT the current head and must not be added. Display name of
+the tech-design office is **مكتب التصميم والتقنية** (renamed per official
+copy 2026-08-13). Blocks: document numbering ("1.") is stripped at data
+entry and the list markup provides it; paragraph text is rendered verbatim
+(`whitespace-pre-line`, so embedded line breaks survive). Never paraphrase
+or restructure the official copy in `details[]`.
 
-### 7.4 `src/data/officeDetails.json` (detail-page copy)
-
-```jsonc
-{
-  "items": [{
-    "id",                        // must match an offices.json item id
-    "details": [                 // 10 blocks per office (official copy)
-      { "type": "heading", "text": "..." },   // رؤية المكتب / رسالة المكتب /
-                                               // أهداف المكتب / الاختصاصات والمهام /
-                                               // أهم الأنشطة
-      { "type": "paragraph", "text": "..." },
-      { "type": "list", "ordered": true, "items": ["..."] }  // `ordered` omitted = <ul>
-    ]
-  }]                             // 10 offices
-}
-```
-
-Split out of offices.json (2026-08-28) so the official copy ships only in the
-lazy OfficeDetail chunk, keeping the landing bundle under the 91 kB gzip
-target. `OfficeDetail` resolves details by `id` with a `?? []` fallback (an
-office missing from this file renders description-only). Blocks: document
-numbering ("1.") is stripped at data entry and the list markup provides it;
-paragraph text is rendered verbatim (`whitespace-pre-line`, so embedded line
-breaks survive). Never paraphrase or restructure the official copy in
-`details[]`. Uniform structure per office: رؤية المكتب (p) / رسالة المكتب
-(p) / أهداف المكتب (ordered, 3) / الاختصاصات والمهام (unordered) / أهم
-الأنشطة (p for offices 1-9, unordered list for the social office).
-
-### 7.5 `src/data/contentStatus.js`
+### 7.4 `src/data/contentStatus.js`
 Dev-only manifest, one entry per content item with a status
 (`CLIENT_REQUIRED` / `PROVISIONAL` / `NONE_PROVIDED` / `PROVIDED`).
 **Never imported** by any component, so it never reaches the bundle.
@@ -653,14 +628,14 @@ officially confirmed names. Empty array renders name-only. The header on
 `OfficeCard` documents this.
 
 ### Add per-office detail-page copy
-Edit `officeDetails.json.items[].details` with structured blocks
-(`paragraph` / `heading` / `list`, see contract 7.4). The blocks render on
+Edit `offices.json.items[].details` with structured blocks
+(`paragraph` / `heading` / `list`, see contract 7.3). The blocks render on
 the `/offices/<id>` page (OfficeDetail). Official client copy exists for
-all 10 offices (verbatim, never paraphrase). An office missing from
-`officeDetails.json` renders the description-only page - never invent it.
-To reorder offices or change a detail-page slug, edit the `items[]` order /
-`id` values in `offices.json` - `OfficeDetail`'s prev/next navigation and
-`OfficeCard`'s link derive from them automatically.
+all 10 offices (verbatim, never paraphrase). Empty `[]` renders the
+description-only page - never invent it. To reorder offices or change a
+detail-page slug, edit the `items[]` order /
+`id` values - `OfficeDetail`'s prev/next navigation and `OfficeCard`'s link
+derive from them automatically.
 
 ### Wire up WhatsApp / socials / contact
 Edit `src/config/site.js`. Set `whatsappCommunityUrl` and the JoinButton
@@ -763,18 +738,15 @@ zone was deleted - see section 17).
 8. **`contentStatus.js`** is intentionally unreferenced; AGENTS.md and the
    README handoff mirror it. Do not import it.
 9. **JSON cannot carry comments**; schemas live in section 7 of this guide.
-10. **Build sizes** (2026-08-28, fresh `npm run build`): JS 271.65 kB
-    (gzip 84.62 kB), CSS 44.32 kB (gzip 8.03 kB), HTML 3.66 kB (gzip
-    1.43 kB) - under QD targets (200/50 kB gzip) and the documented 91 kB
-    initial budget. Lazy chunks: OfficeDetail 14.49 kB (gzip 3.84 kB -
-    grew when the official copy moved into it), LegalPage 2.18 kB (gzip
+10. **Build sizes** (2026-08-28, fresh `npm run build`): JS 295.76 kB
+    (gzip 90.85 kB), CSS 44.32 kB (gzip 8.03 kB), HTML 3.66 kB (gzip
+    1.43 kB) - under QD targets (200/50 kB gzip). Lazy chunks:
+    OfficeDetail 4.57 kB (gzip 1.47 kB), LegalPage 2.18 kB (gzip
     0.87 kB). The unreferenced manifest contributes nothing to the
     bundle. (2026-08-13 baseline: JS 222.22 kB / gzip 68.88 kB, CSS
     36.25 kB / gzip 6.79 kB; the growth reflects the features added
     since: theme toggle + view transition, IO navbar, lazy detail pages,
-    official copy for all 10 offices. The 2026-08-28 offices.json ->
-    officeDetails.json split shrank the landing JS from 90.85 kB to
-    84.62 kB gzip.)
+    official copy for all 10 offices.)
 11. **Git state**: 13 commits at the audit baseline; the working tree was
     then consolidated into three commits (dev-only deletions, audit-era
     content pass, docs + infra baseline). AGENTS.md, .design-lock.md,
@@ -1053,7 +1025,7 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 | 8 | Goals wording | PROVISIONAL | `src/data/goals.json` |
 | 9 | Activity-areas (whatWeDo) wording | PROVISIONAL | `initiative.json.whatWeDo` |
 | 10 | Slogan/tagline | PROVISIONAL (never official) | `initiative.json.tagline` |
-| 11 | Per-office detail copy (`details[]`) | Official for all 10 offices | `officeDetails.json.items[].details` (structured blocks; verbatim) |
+| 11 | Per-office detail copy (`details[]`) | Official for all 10 offices | `offices.json.items[].details` (structured blocks; verbatim) |
 | 12 | Verified achievements | NONE_PROVIDED | no section exists (none allowed until data) |
 | 13 | Site domain | CLIENT_REQUIRED / TBD | head metadata later |
 | 14 | English name | CLIENT_REQUIRED / NOT CONFIRMED | docs + config later |
@@ -1064,12 +1036,9 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 
 Verified leadership (do not change without client word): tech-design office
 آسيا عبد الباقي (رئيس المكتب) + معاذ الدليل (نائب رئيس المكتب); finance
-office فاطمة سيف (المدير). Office display names per the official org chart
-(2026-08-28): مكتب الإدارة (was المكتب التنفيذي), مكتب شؤون العضوية (was
-مكتب العضوية), مكتب التقنية والتصميم (was مكتب التصميم والتقنية, itself
-renamed from المكتب التقني والتصميم on 2026-08-13), مكتب الإعلام والعلاقات
-العامة (was المكتب الإعلامي); the rest are unchanged (المكتب الاجتماعي has
-the org-chart alias الأمانة الاجتماعية). مظفر متوكل is NOT the current head.
+office فاطمة سيف (المدير). Office display name: مكتب التصميم والتقنية
+(renamed from المكتب التقني والتصميم per official copy 2026-08-13). مظفر
+متوكل is NOT the current head.
 
 ---
 
@@ -1121,23 +1090,3 @@ initial budget), `anti_slop.py --fail-on HIGH` exit 0 (the 2 MEDIUM hits
 are the documented D-00N/D-01N exceptions), `quality_gate.py --fail-on
 HIGH` PASS (tokens + contrast + budget). Refreshed section 13.10 build
 sizes and the section 18 ledger row 11. No application logic changed.
-
-### 2026-08-28 org-chart copy + data split sweep
-The client's official org chart («الهيكل التنظيمي - تعريف المكاتب») was
-applied to ALL 10 offices: every office's `details[]` was replaced with the
-uniform canonical copy (رؤية المكتب / رسالة المكتب / أهداف المكتب /
-الاختصاصات والمهام / أهم الأنشطة; 10 blocks per office) and every
-`description` became the sheet's official نبذة. The details were split out
-of `offices.json` into a new `src/data/officeDetails.json` (imported only by
-the lazy OfficeDetail chunk) so the landing bundle shrank from 90.85 kB to
-84.62 kB gzip. Four offices were renamed per the sheet (مكتب الإدارة، مكتب
-شؤون العضوية، مكتب التقنية والتصميم، مكتب الإعلام والعلاقات العامة); old
-names preserved in the docs. Normalizations: «أونلاين أوفلاين» -> «أونلاين أو
-أوفلاين» (social رسالة); sheet numbering stripped (markup provides it);
-trailing periods kept where the source had them (social أهداف). Fresh gates:
-`npm run lint` CLEAN, `npm run build` SUCCESS (63 modules, index gzip
-84.62 kB), `anti_slop.py --fail-on HIGH` exit 0 (the 2 MEDIUM hits are the
-documented D-00N/D-01N exceptions), `quality_gate.py --fail-on HIGH` PASS
-(tokens + contrast + budget), HTTP 200 on all 10 `/offices/<id>` routes.
-Refreshed sections 2 (file table), 4 (import graph + data consumers), 6.8,
-7.3/7.4 (contracts), 13.10 (build sizes), 18 (ledger row 11 + names).
