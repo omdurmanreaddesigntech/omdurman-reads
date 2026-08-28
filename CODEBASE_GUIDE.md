@@ -1090,3 +1090,19 @@ initial budget), `anti_slop.py --fail-on HIGH` exit 0 (the 2 MEDIUM hits
 are the documented D-00N/D-01N exceptions), `quality_gate.py --fail-on
 HIGH` PASS (tokens + contrast + budget). Refreshed section 13.10 build
 sizes and the section 18 ledger row 11. No application logic changed.
+
+### 2026-08-28 executive copy sweep
+Official executive office copy added to `offices.json` (رؤية المكتب / رسالة
+المكتب / أهداف المكتب ordered 3 / الاختصاصات والمهام / أهم الأنشطة; 10
+blocks) - the last office without `details[]`, so the README/AGENTS/ledger
+"all 10 offices" claims are now literally true. Description replaced with
+the client's official نبذة (site pattern: membership/projects/social-media).
+Headings normalized (الرؤية→رؤية المكتب, الرسالة→رسالة المكتب); sheet
+numbering stripped; «متابعة تنفيذ قرارات المكتب التنفيذي» kept verbatim.
+Fresh gates: `npm run lint` CLEAN, `npm run build` SUCCESS (62 modules, JS
+gzip 91.04 kB - 0.19 kB over the documented 91 kB soft target, negligible,
+gate budget heuristic unaffected), `anti_slop.py --fail-on HIGH` exit 0 (the
+2 MEDIUM hits are the documented D-00N/D-01N exceptions), `quality_gate.py
+--fail-on HIGH` PASS, HTTP 200 on /offices/executive with the served JSON
+carrying 10 blocks. Removed the stale "remaining office `details[]`" clause
+from AGENTS.md content status. No application logic changed.
