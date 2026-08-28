@@ -14,7 +14,7 @@
  *
  * Used by:
  * Offices.jsx (renders every office as the same card; the head office -
- * مكتب الإدارة - additionally passes `isHead` so its border uses the
+ * المكتب التنفيذي - additionally passes `isHead` so its border uses the
  * accent hairline and it reads as the head of all the offices)
  *
  * Data:

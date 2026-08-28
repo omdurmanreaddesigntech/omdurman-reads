@@ -19,17 +19,16 @@
  * Reads the entire offices section from src/data/offices.json
  * ({ title, intro[], closing, readMoreLabel, detailLabels, items[] }), the
  * single source of truth for office data. Each item carries an `id` (the
- * detail-page slug), `name`, `description`, and confirmed `leaders[]`.
- * The structured `details[]` blocks for the detail page (official client
- * copy for all 10 offices) live in src/data/officeDetails.json, split out
- * so the landing bundle stays small (see OfficeDetail.jsx).
- * The first item (مكتب الإدارة) is the head of the initiative and
+ * detail-page slug), `name`, `description`, structured `details[]` blocks
+ * for the detail page (official client copy for all 10 offices), and
+ * confirmed `leaders[]`.
+ * The first item (المكتب التنفيذي) is the head of the initiative and
  * renders on its own centered row; the remaining offices form the branch
  * grid. The "اقرأ المزيد" link routes to /offices/<office.id> (see
  * OfficeCard.jsx / OfficeDetail.jsx).
  *
  * Layout:
- * The head office (مكتب الإدارة) sits alone on its own row, centered
+ * The head office (المكتب التنفيذي) sits alone on its own row, centered
  * and wider than a grid card (owner request 2026-08-14), then the branch
  * offices fill a responsive grid: 1 card per row on mobile, 2 from the md
  * breakpoint (tablet), 3 from the lg breakpoint (desktop). On desktop the

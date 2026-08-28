@@ -8,16 +8,13 @@
  *
  * Why it exists:
  * Each office card's "اقرأ المزيد" opens a real page for that office
- * instead of a dead placeholder. The page is driven entirely by data:
- * the office matching `:officeId` comes from offices.json
- * (src/data/offices.json) - name, description, and confirmed leaders -
- * while its structured `details[]` blocks come from officeDetails.json
- * (src/data/officeDetails.json). The details were split into a separate
- * file so the official copy loads only with this lazy chunk, keeping the
- * landing bundle small. Nothing is invented. If the id is unknown, the
- * page renders a not-found state with a link back to the offices section.
+ * instead of a dead placeholder. The page is driven entirely by
+ * offices.json (src/data/offices.json): the office matching `:officeId`,
+ * its structured `details[]` blocks, and its confirmed leaders  -  nothing
+ * is invented. If the id is unknown, the page renders a not-found state
+ * with a link back to the offices section.
  *
- * details[] blocks (official client copy; see officeDetails.json):
+ * details[] blocks (official client copy where supplied; see offices.json):
  *   { "type": "paragraph", "text" }   - one paragraph; embedded line breaks
  *                                        are honored (whitespace-pre-line)
  *   { "type": "heading", "text" }     - a section heading (vision, mission,
@@ -48,7 +45,6 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import offices from '../data/offices.json'
-import officeDetails from '../data/officeDetails.json'
 import initiative from '../data/initiative.json'
 
 // The site-level title/description from index.html, captured once so the
@@ -119,11 +115,6 @@ export default function OfficeDetail() {
   const previousOffice = offices.items[index - 1]
   const nextOffice = offices.items[index + 1]
 
-  // The office's official copy lives in officeDetails.json (split out of
-  // offices.json so the landing bundle stays small); fall back to an empty
-  // list if an office has no details yet.
-  const details = officeDetails.items.find((item) => item.id === office.id)?.details ?? []
-
   return (
     <section className="section-dvh pt-16">
       <div className="container-page flex flex-col justify-center py-section">
@@ -141,9 +132,9 @@ export default function OfficeDetail() {
             {office.description}
           </p>
 
-          {details.length > 0 && (
+          {office.details.length > 0 && (
             <div className="mx-auto mt-8 max-w-2xl text-start text-lg leading-relaxed text-foreground/75">
-              {details.map((block, index) => {
+              {office.details.map((block, index) => {
                 if (block.type === 'heading') {
                   return (
                     <h2
