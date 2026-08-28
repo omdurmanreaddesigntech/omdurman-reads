@@ -232,7 +232,7 @@ App.jsx
 |---|---|---|
 | `Reveal` | App (x7) | scroll fade+lift, never hides permanently |
 | `SectionHeading` | Vision, Goals, WhatWeDo, Offices, Future, JoinUs | consistent h2 (accent rule removed per owner request) |
-| `JoinButton` | Hero (mobile only), JoinUs, Navbar (mobile menu join item) | placeholder vs real WhatsApp link |
+| `JoinButton` | Hero (every breakpoint), JoinUs, Navbar (mobile menu join item) | placeholder vs real WhatsApp link |
 | `BrandLogo` | Navbar | logo or typographic fallback |
 | `Icon` | Hero, WhatWeDoCard, BackToTop | inline SVG by key, book fallback |
 
@@ -354,12 +354,13 @@ card grids (`Goals`, `WhatWeDo`, `Offices`) use `.stagger > li` delays
 `<button>` (visible, focusable, never navigates); the "قريباً" pill was
 removed 2026-08-13 per owner request. Configured URL -> real `<a>` with
 `target=_blank` + `noopener noreferrer`.
-Consumers: Hero (mobile/tablet only, `lg:hidden` - owner request
-2026-08-15), JoinUs, and the Navbar mobile menu join item (a primary
-`btn-primary` full-width button; Navbar passes `closeMenu` as `onClick` so
-the panel closes when the WhatsApp link opens). There is no desktop join
-CTA: the Navbar desktop CTA was removed 2026-08-15 and the desktop bar
-holds only the theme toggle.
+Consumers: Hero (every breakpoint; the `lg:hidden` mobile-only gating was
+reversed 2026-08-28), JoinUs, and the Navbar mobile menu join item (a
+primary `btn-primary` full-width button; Navbar passes `closeMenu` as
+`onClick` so the panel closes when the WhatsApp link opens). The Navbar
+desktop CTA was removed 2026-08-15 and the desktop bar holds only the
+theme toggle; the desktop join path is the hero button (direct WhatsApp),
+with the nav "انضم إلينا" item scrolling to the #join section.
 
 ### 6.6 Footer (minimal)
 The footer is a quiet, minimal ending: the copyright line from
