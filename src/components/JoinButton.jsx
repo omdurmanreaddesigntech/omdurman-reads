@@ -6,12 +6,11 @@
  * section and the mobile-menu join item.
  *
  * Why it exists:
- * The official WhatsApp community link is not available yet, but the CTA
- * must already exist visually and structurally without pointing at a fake
- * destination. This component centralizes that behavior: with no official
- * URL it renders a disabled placeholder button; the moment the URL is
- * configured, it becomes a real external link  -  no component changes
- * required, only src/config/site.js.
+ * Centralizes the join CTA's two states: with the official WhatsApp
+ * community URL configured (site.js) it renders a real external link; if
+ * the URL is ever cleared it falls back to a disabled placeholder button
+ * so the CTA never points at a fake destination. No component changes are
+ * required to swap states, only src/config/site.js.
  *
  * Used by:
  * Hero.jsx (`lg:hidden` - mobile/tablet only), JoinUs.jsx, Navbar.jsx

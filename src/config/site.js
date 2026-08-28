@@ -21,11 +21,12 @@ export const siteConfig = {
   /**
    * Official WhatsApp community link.
    *
-   * Empty on purpose: the official link is not available yet. Do not invent
-   * a number or a fake URL. When the initiative provides the official link,
-   * replace this single string only; the UI switches automatically.
+   * Provided by the initiative (2026-08-28). Stored as the bare canonical
+   * invite URL - the `?s=cl&p=a&ilr=4` share-sheet params WhatsApp appends
+   * are tracking noise, not part of the invite code. The join CTA
+   * (JoinButton) renders a real external link the moment this is non-empty.
    */
-  whatsappCommunityUrl: '',
+  whatsappCommunityUrl: 'https://chat.whatsapp.com/Fbum5u08RHIBwvb3HvIFYK',
 
   /**
    * Official social media URLs.

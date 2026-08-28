@@ -22,7 +22,7 @@
  * rebuild -> review. No component rewrite should be needed.
  */
 export const contentStatus = {
-  whatsappCommunityUrl: 'CLIENT_REQUIRED',
+  whatsappCommunityUrl: 'PROVIDED',
   logo: 'PROVIDED',
   facebookUrl: 'CLIENT_REQUIRED',
   instagramUrl: 'CLIENT_REQUIRED',
