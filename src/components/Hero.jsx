@@ -11,9 +11,9 @@
  * tone before any content section. It summarizes what the initiative is
  * (headline + description) and what it does (the three core areas) so a
  * first-time visitor gets orientation before reading the full sections.
- * The join CTA is visible here and in the mobile/tablet menu, and hidden on
- * desktop (`lg:hidden` - owner request 2026-08-15), so desktop keeps a
- * pure introduction while phones/tablets always have a join path.
+ * The join CTA is visible here on every breakpoint (owner reversed the
+ * 2026-08-15 mobile-only decision 2026-08-28 once the WhatsApp link
+ * existed) and in the mobile/tablet menu.
  *
  * Layout:
  * Owner-selected variant "J5 - Corner blocks" from the hero layout gallery
@@ -80,11 +80,11 @@ export default function Hero() {
           ))}
         </ul>
 
-        {/* Join CTA: shown on mobile and tablet only (`lg:hidden`); desktop
-         * keeps the hero as a pure introduction (owner request 2026-08-15). */}
+        {/* Join CTA: visible on every breakpoint (owner reversed the
+         * 2026-08-15 mobile-only rule 2026-08-28). */}
         <JoinButton
           label={initiative.hero.ctaLabel}
-          className="btn-primary mt-8 w-full sm:w-auto lg:hidden"
+          className="btn-primary mt-8 w-full sm:w-auto"
         />
       </div>
     </section>
