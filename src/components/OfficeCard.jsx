@@ -9,7 +9,7 @@
  * stays quiet and every card is identical (owner request 2026-08-14).
  *
  * Why it exists:
- * Office information is repeated across the nine offices, so the card keeps
+ * Office information is repeated across the ten offices, so the card keeps
  * the structure consistent and prevents duplicated JSX.
  *
  * Used by:

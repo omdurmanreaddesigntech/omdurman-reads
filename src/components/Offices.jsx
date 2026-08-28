@@ -20,8 +20,9 @@
  * ({ title, intro[], closing, readMoreLabel, detailLabels, items[] }), the
  * single source of truth for office data. Each item carries an `id` (the
  * detail-page slug), `name`, `description`, structured `details[]` blocks
- * for the detail page (official client copy for finance + tech-design;
- * empty `[]` for the others until supplied), and confirmed `leaders[]`.
+ * for the detail page (official client copy for finance + tech-design +
+ * social-media + activities + media + membership + social; empty `[]` for
+ * executive, libraries, projects until supplied), and confirmed `leaders[]`.
  * The first item (المكتب التنفيذي) is the head of the initiative and
  * renders on its own centered row; the remaining offices form the branch
  * grid. The "اقرأ المزيد" link routes to /offices/<office.id> (see
@@ -32,9 +33,9 @@
  * and wider than a grid card (owner request 2026-08-14), then the branch
  * offices fill a responsive grid: 1 card per row on mobile, 2 from the md
  * breakpoint (tablet), 3 from the lg breakpoint (desktop). On desktop the
- * grid runs 6 tracks with each card spanning 2, so a partial last row (the
- * 8 branch offices land 3,3,2) can be centered with explicit column starts
- * instead of leaving a gap (owner request 2026-08-14). Every card is
+ * grid runs 6 tracks with each card spanning 2; the 9 branch offices land
+ * 3,3,3, so the partial-row centering below is dormant (it wakes when a
+ * 10th branch makes the count non-multiple-of-3 again). Every card is
  * otherwise identical.
  *
  * Important:
@@ -50,8 +51,8 @@ import OfficeCard from './OfficeCard'
 export default function Offices() {
   const [headOffice, ...branchOffices] = offices.items
 
-  // Desktop partial-row centering: 8 branches -> rows of 3,3 + a centered
-  // pair. `branchCount % 3` is the size of the last row when it is partial
+  // Desktop partial-row centering: 9 branches -> rows of 3,3,3 (path
+  // dormant). `branchCount % 3` is the size of the last row when it is partial
   // (1 or 2); partialRowStart is its first index. On the 6-track desktop
   // grid a centered 2-card row starts at track 2/4, a 1-card row at 3.
   const branchCount = branchOffices.length
