@@ -169,7 +169,7 @@ single handoff list. They must never be invented, guessed, or scraped. When the
 initiative supplies an item, replace the data/config value listed next to it -
 no component rewrite should be needed.
 
-- [ ] Official WhatsApp community URL -> `src/config/site.js` -> `siteConfig.whatsappCommunityUrl` (Join CTA activates automatically)
+- [x] Official WhatsApp community URL -> `src/config/site.js` -> `siteConfig.whatsappCommunityUrl` (Join CTA activates automatically)
 - [x] Official logo -> `src/assets/logo/` + `brandAssets.logo` in `src/config/site.js` (PROVIDED: JPEG + WebP wired; a transparent PNG/SVG remains the preferred final asset)
 - [ ] Official Facebook URL -> `src/config/site.js` -> `siteConfig.social.facebook` (no current consumer; kept as a client placeholder)
 - [ ] Official Instagram URL -> `src/config/site.js` -> `siteConfig.social.instagram` (no current consumer; kept as a client placeholder)
@@ -243,7 +243,6 @@ TODO: verify exact constitutional mission wording
 TODO: verify exact official goals wording
 TODO: confirm official slogan/tagline
 TODO: confirm official English transliteration/name
-TODO: add official WhatsApp community URL
 TODO: replace logo JPEG with a transparent PNG/SVG
 TODO: add official Facebook URL
 TODO: add official Instagram URL

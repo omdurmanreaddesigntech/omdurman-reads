@@ -511,7 +511,7 @@ README handoff checklist mirrors it (18 items). Full ledger in section 18.
 
 | Key | Type | Default | Consumer |
 |---|---|---|---|
-| `siteConfig.whatsappCommunityUrl` | string | `''` | JoinButton (disabled placeholder when empty) |
+| `siteConfig.whatsappCommunityUrl` | string | `'https://chat.whatsapp.com/Fbum5u08RHIBwvb3HvIFYK'` | JoinButton (live external link; bare canonical invite URL, share-sheet params stripped 2026-08-28) |
 | `siteConfig.social.facebook` | string | `''` | NO consumer since the footer chips were removed (2026-08-13) - unused until a consumer exists |
 | `siteConfig.social.instagram` | string | `''` | same as above - unused |
 | `siteConfig.contact.email` | string | `''` | same as above - unused |
@@ -1015,7 +1015,7 @@ README. الاستبدال دائماً في ملف بيانات/إعداد وا
 
 | # | Item | Status | Replace at |
 |---|---|---|---|
-| 1 | WhatsApp community link | CLIENT_REQUIRED | `site.js` `whatsappCommunityUrl` |
+| 1 | WhatsApp community link | PROVIDED (2026-08-28, bare canonical invite URL) | `site.js` `whatsappCommunityUrl` |
 | 2 | Official logo (transparent PNG/SVG preferred) | PROVIDED (JPEG + WebP wired) | `src/assets/logo/` + `brandAssets.logo` / `logoWebp` |
 | 3 | Facebook URL | CLIENT_REQUIRED | `siteConfig.social.facebook` |
 | 4 | Instagram URL | CLIENT_REQUIRED | `siteConfig.social.instagram` |
@@ -1106,3 +1106,18 @@ gate budget heuristic unaffected), `anti_slop.py --fail-on HIGH` exit 0 (the
 --fail-on HIGH` PASS, HTTP 200 on /offices/executive with the served JSON
 carrying 10 blocks. Removed the stale "remaining office `details[]`" clause
 from AGENTS.md content status. No application logic changed.
+
+### 2026-08-28 WhatsApp link sweep
+Official WhatsApp community link wired into `siteConfig.whatsappCommunityUrl`
+(bare canonical invite URL - the `?s=cl&p=a&ilr=4` share-sheet params were
+stripped; the bare code is what WhatsApp's own "Invite via link" produces).
+The join CTA (JoinButton) is now a live external link in all three render
+sites (Hero mobile, Navbar mobile menu, JoinUs); the disabled-placeholder
+path remains as the fallback if the URL is ever cleared. Link verified
+reachable (HTTP 200). `contentStatus.whatsappCommunityUrl` flipped to
+PROVIDED; README checkbox + TODO, AGENTS pending list, section 8 config
+table, and ledger row 1 synced; JoinButton header comment updated (was
+stale: "not available yet"). Fresh gates: `npm run lint` CLEAN, `npm run
+build` SUCCESS, `anti_slop.py --fail-on HIGH` exit 0 (the 2 MEDIUM hits are
+the documented D-00N/D-01N exceptions), `quality_gate.py --fail-on HIGH`
+PASS. No CSP change needed (no `navigate-to`; outbound links unaffected).
