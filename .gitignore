@@ -27,3 +27,12 @@ blob-report
 *.njsproj
 *.sln
 *.sw?
+
+# Internal docs (not for the public repo)
+AGENTS.md
+AUDIT-PLAN.md
+AUDIT-REPORT.md
+CODEBASE_GUIDE.md
+.design-lock.md
+.context/
+.opencode/plans/
