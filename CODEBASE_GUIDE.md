@@ -836,6 +836,39 @@ SUCCESS (62 modules), `anti_slop.py --fail-on HIGH` exit 0 (2 MEDIUM =
 the D-00N/D-01N exceptions), `quality_gate.py --fail-on HIGH` PASS
 (tokens + contrast + 91 kB initial budget).
 
+### 15.1 Automated tests (added 2026-08-28)
+
+Two suites, runnable locally and in CI (`.github/workflows/quality.yml`):
+
+- `npm test` - Vitest unit + data-contract tests (`tests/unit/`):
+  - `site.test.js` - `isWhatsappAvailable()` branches (configured / empty /
+    placeholder sentinel / whitespace).
+  - `data.test.js` - data contracts: 10 offices with unique ids and
+    non-empty `details[]`, initiative hero + navigation integrity, legal
+    pages have non-empty paths and labels (paths are intentionally
+    slash-less - React Router relative routes resolved at root).
+- `npm run test:e2e` - Playwright smoke suite (`tests/e2e/smoke.spec.js`)
+  against a production build (`vite preview` on :4173, spawned by the
+  webServer hook; the dev server on :5173 is never touched):
+  - home: single h1, hero join CTA is a real WhatsApp link (scoped to
+    `#main` - the nav has its own "انضم إلينا" scroll-link), theme toggle
+    flips `html[data-theme]`.
+  - every office detail page renders its name + h2 copy blocks.
+  - every legal page renders its label; unknown routes render the 404.
+  - mobile (390px): hamburger opens the menu, the join item is the WhatsApp
+    link, clicking it opens a new tab and closes the menu.
+
+Notes:
+- `playwright.config.js` uses `vite preview` so tests exercise the shipped
+  bundle; `reuseExistingServer: !process.env.CI` lets local runs reuse a
+  running preview server.
+- The e2e spec reads data via `readFileSync` (not import) because
+  `src/config/site.js` imports image assets that Node cannot resolve; the
+  WhatsApp URL is asserted as a literal so a config change fails loudly.
+- First-time setup: `npx playwright install chromium` (one-time ~300 MB
+  browser download, stored outside the repo in
+  `%LOCALAPPDATA%\ms-playwright`).
+
 ---
 
 ## 16. Deployment - النشر
