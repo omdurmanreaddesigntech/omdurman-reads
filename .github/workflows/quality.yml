@@ -8,6 +8,10 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    # Least privilege: the workflow only reads the repo - no token powers
+    # beyond contents: read (security checklist: CI agent least privilege).
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
