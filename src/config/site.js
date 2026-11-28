@@ -29,6 +29,14 @@ export const siteConfig = {
   whatsappCommunityUrl: 'https://chat.whatsapp.com/Fbum5u08RHIBwvb3HvIFYK',
 
   /**
+   * Optional dedicated coordinator WhatsApp phone (international digits, e.g.
+   * "2499XXXXXXXX") for direct Friday Check-In prefill via `wa.me`. Empty
+   * until officially provided - when empty, Check-In uses Copy + WhatsApp
+   * Share picker + the community link above.
+   */
+  challengeWhatsappPhone: '',
+
+  /**
    * Official social media URLs.
    *
    * Empty until officially confirmed. Currently no consumer (the footer

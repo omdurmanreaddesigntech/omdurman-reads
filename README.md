@@ -47,12 +47,12 @@ The output is a standard `dist/` folder. Deploy target: **Netlify** -
 (Node 20) and `public/_headers` (CSP, security headers, immutable caching
 for `/assets/*`, no-cache for the SPA shell). Netlify applies `_headers`
 automatically when it is in the publish root; Vite copies it from `public/`.
-Redirects: known client routes (`/offices/*`, legal pages) rewrite to
+Redirects: known client routes (`/offices/*`, `/gallery`, `/challenge`, legal pages) rewrite to
 `index.html` with 200 so deep links resolve; a catch-all `/* -> /index.html`
 with `status = 404` returns a real HTTP 404 for unknown paths, which the
 client renders as the styled NotFound page (`NotFound.jsx`).
 `public/404.html` is a static JS-free fallback for rewrites Netlify cannot
-apply. OfficeDetail + LegalPage are lazy-loaded chunks, so the landing page
+apply. OfficeDetail, LegalPage, GalleryPage, and ChallengePage are lazy-loaded chunks, so the landing page
 never ships their code. HSTS intentionally has no `preload` directive until
 a production domain is confirmed. `public/robots.txt` is a minimal allow-all
 file (no sitemap line until the domain exists - never invent URLs).
@@ -150,6 +150,9 @@ Change **content only** in these files - never in components:
 | Offices + leadership | `src/data/offices.json` |
 | Office detail-page copy (per-office `details[]`) | `src/data/offices.json` -> `items[].details` (official for all 10 offices) |
 | WhatsApp community link | `src/config/site.js` -> `siteConfig.whatsappCommunityUrl` |
+| Challenge coordinator WhatsApp phone (optional direct prefill) | `src/config/site.js` -> `siteConfig.challengeWhatsappPhone` |
+| Gallery Event Albums (blog-post Markdown) | `src/content/gallery/YYYY-MM-DD-slug.md` + photos in `public/images/gallery/<slug>/` (see `src/content/README.md`) |
+| Reading Challenge Season & Friday Rounds (blog-post Markdown) | `src/content/challenges/season.json` + `src/content/challenges/rounds/YYYY-MM-DD-week-NN.md` (see `src/content/README.md`) |
 | Facebook / Instagram URLs | `src/config/site.js` -> `siteConfig.social` |
 | Contact email / phone | `src/config/site.js` -> `siteConfig.contact` (no consumer since the footer chips were removed; kept as client placeholders) |
 | Official logo | set `brandAssets.logo` in `src/config/site.js` (current: `src/assets/logo/Logo.jpeg`, rendered in the header on a white chip) |
@@ -256,7 +259,7 @@ The goals wording in `src/data/goals.json` is proposed content awaiting final le
 
 ## Possible future enhancements
 
-- Per-office detail pages could gain a lightbox/photography section when official images exist (currently text + confirmed leadership only).
-- Dark mode - light-only in v1.
+- Per-office detail pages could gain a photography section pulling albums tagged with that `officeId` once official images exist (currently text + confirmed leadership only).
+- Dual Navy / Paper-White theme is shipped (persisted in `localStorage` with a CSP-pinned no-FOUC boot script).
 - OG image, canonical URL, and sitemap - blocked on the production domain (CLIENT_REQUIRED).
 - Twitter card + apple-touch-icon - blocked on the official logo (CLIENT_REQUIRED).

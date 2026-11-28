@@ -27,13 +27,16 @@
  * in a white chip so the two-tone banner stays legible on the dark bar.
  *
  * Routing (see App.jsx):
- * Nav items are Router links of the form "/#<id>" so they work from any
- * route: from the landing page they keep the current scroll behavior, and
- * from a detail page (e.g. /offices/:id) they return home and scroll to the
- * section (ScrollManager in App.jsx does the scrolling). The brand links to
- * "/". The scroll-spy only makes sense on the landing page (sections only
- * exist there), so it is gated on `pathname === "/"` and resets the active
- * item on detail pages.
+ * Anchor nav items are Router links of the form "/#<id>" so they work from
+ * any route: from the landing page they keep the current scroll behavior,
+ * and from a detail page (e.g. /offices/:id) they return home and scroll to
+ * the section (ScrollManager in App.jsx does the scrolling). Items may also
+ * declare a standalone `path` (e.g. "/challenge"), which renders as a plain
+ * route link instead of an anchor. The brand links to "/". The scroll-spy
+ * only makes sense on the landing page (sections only exist there), so it
+ * is gated on `pathname === "/"`, observes only anchor items, and falls back
+ * to the "top" item on detail and legal pages. A standalone route item wins
+ * the active state whenever its path matches the current pathname.
  *
  * Accessibility:
  * The mobile toggle is a real button (keyboard operable) with
@@ -65,6 +68,12 @@ import ThemeToggle from './ThemeToggle'
 
 const navigation = initiative.navigation
 
+// Standalone route items carry `path`; anchor items keep the "/#<id>" form
+// so they work from any route (ScrollManager handles the landing scroll).
+function targetHref(item) {
+  return item.path ?? `/#${item.id}`
+}
+
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
@@ -74,10 +83,16 @@ export default function Navbar() {
   const scrolledSentinelRef = useRef(null)
   const { pathname } = useLocation()
   const isHome = pathname === '/'
-  // The active nav item is only meaningful on the landing page. Deriving it
-  // here (instead of resetting state in an effect) keeps the spy state
-  // untouched while away, and detail pages simply show the "الرئيسية" item.
-  const shownActiveId = isHome ? activeId : 'top'
+  // The active nav item is either a standalone route item whose path matches
+  // the current route, the scroll-spy section on the landing page, or the
+  // "الرئيسية" item everywhere else. Deriving it here (instead of resetting
+  // state in an effect) keeps the spy state untouched while away.
+  const routeItem = navigation.find(
+    (item) =>
+      item.path &&
+      (pathname === item.path || pathname.startsWith(`${item.path}/`)),
+  )
+  const shownActiveId = routeItem ? routeItem.id : isHome ? activeId : 'top'
 
   // Transparent header over the hero turns into a frosted glass bar once the
   // page scrolls. The sentinel is a zero-size element at the document top
@@ -151,6 +166,7 @@ export default function Navbar() {
     if (!isHome) return undefined
 
     const sections = navigation
+      .filter((item) => !item.path)
       .map((item) => document.getElementById(item.id))
       .filter(Boolean)
 
@@ -200,11 +216,11 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop navigation */}
-        <ul className="hidden items-center gap-7 lg:flex">
+        <ul className="hidden items-center gap-5 lg:flex xl:gap-7">
           {navigation.map((item) => (
             <li key={item.id}>
               <Link
-                to={`/#${item.id}`}
+                to={targetHref(item)}
                 aria-current={shownActiveId === item.id ? 'true' : undefined}
                 className={`rounded-card text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   shownActiveId === item.id ? 'text-primary' : 'text-muted-ink'
@@ -297,7 +313,7 @@ export default function Navbar() {
                   />
                 ) : (
                   <Link
-                    to={`/#${item.id}`}
+                    to={targetHref(item)}
                     onClick={closeMenu}
                     aria-current={shownActiveId === item.id ? 'true' : undefined}
                     className={`block rounded-card px-3 py-1.5 text-base font-medium transition-colors hover:bg-muted-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${

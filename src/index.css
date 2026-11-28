@@ -379,6 +379,83 @@ html.theme-transitioning body {
       opacity 600ms cubic-bezier(0.16, 1, 0.3, 1),
       transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
   }
+
+  /*
+   * Mechanical split-flap countdown tile (21st.dev FlipCountdown pattern).
+   * Uses only @theme tokens (border-soft / background) so both Navy and
+   * Paper-White themes render the horizontal flap seam cleanly.
+   */
+  .flip-tile {
+    position: relative;
+    overflow: hidden;
+  }
+  .flip-tile::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 1px;
+    background-color: var(--color-border-soft);
+    pointer-events: none;
+  }
+
+  @keyframes digit-pop {
+    0% {
+      opacity: 0.55;
+      transform: translateY(-2px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .digit-tick {
+    animation: digit-pop 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Live Friday open indicator dot (zeroed under prefers-reduced-motion). */
+  @keyframes live-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(1.35);
+    }
+  }
+  .live-dot {
+    animation: live-pulse 1.8s ease-in-out infinite;
+  }
+
+  /*
+   * Subtle cursor-tracking spotlight sheen (21st.dev Interactive Bento pattern).
+   * Powered by CSS custom properties (--spot-x / --spot-y) updated directly on
+   * mousemove without React re-renders. Active only on hover-capable pointers.
+   */
+  .spotlight-card {
+    position: relative;
+    overflow: hidden;
+  }
+  @media (hover: hover) {
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 250ms ease-out;
+      background: radial-gradient(
+        340px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+        color-mix(in srgb, var(--color-primary) 11%, transparent),
+        transparent 70%
+      );
+    }
+    .spotlight-card:hover::before {
+      opacity: 1;
+    }
+  }
 }
 
 /*
@@ -404,6 +481,9 @@ html.theme-transitioning body {
 .stagger > li:nth-child(4) { transition-delay: 150ms; }
 .stagger > li:nth-child(5) { transition-delay: 200ms; }
 .stagger > li:nth-child(6) { transition-delay: 250ms; }
+.stagger > li:nth-child(7) { transition-delay: 300ms; }
+.stagger > li:nth-child(8) { transition-delay: 350ms; }
+.stagger > li:nth-child(9) { transition-delay: 400ms; }
 
 /* Respect users who prefer reduced motion. */
 @media (prefers-reduced-motion: reduce) {

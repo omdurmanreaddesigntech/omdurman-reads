@@ -11,11 +11,14 @@
  * (book, library, conversation, hands, pen, code). Keeping the SVG paths
  * in one map avoids an icon library dependency for six small icons, and
  * lets cards reference an icon by a plain string from the JSON data.
- * `arrow-up` is a UI icon (BackToTop) added to the same map so the
- * component stays the single icon source.
+ * The remaining keys are UI icons added to the same map so the component
+ * stays the single icon source: `arrow-up` (BackToTop), `chevron` (detail
+ * and card links), plus the gallery/challenge affordances (calendar,
+ * trophy, flame, camera, copy, check, close).
  *
  * Used by:
- * WhatWeDoCard.jsx, Hero.jsx (both pass an icon key from the data).
+ * WhatWeDoCard.jsx, Hero.jsx (both pass an icon key from the data),
+ * BackToTop.jsx, OfficeCard.jsx, OfficeDetail.jsx, LegalPage.jsx.
  *
  * Data:
  * `name`  -  one of the keys below; falls back to the book icon when the
@@ -71,6 +74,50 @@ const icons = {
     <>
       <path d="M12 19V5" />
       <path d="M5 12l7-7 7 7" />
+    </>
+  ),
+  chevron: <path d="M9 6l6 6-6 6" />,
+  calendar: (
+    <>
+      <path d="M7 3v3" />
+      <path d="M17 3v3" />
+      <path d="M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <path d="M4 12h16" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+      <path d="M8 5H5v2a3 3 0 0 0 3 3" />
+      <path d="M16 5h3v2a3 3 0 0 1-3 3" />
+      <path d="M12 13v4" />
+      <path d="M10 17h4" />
+      <path d="M8 21h8" />
+    </>
+  ),
+  flame: (
+    <>
+      <path d="M12 21a5 5 0 0 0 5-5c0-4-5-9-5-9S7 12 7 16a5 5 0 0 0 5 5z" />
+      <path d="M12 21a2 2 0 0 0 2-2c0-1.5-2-4-2-4s-2 2.5-2 4a2 2 0 0 0 2 2z" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  copy: (
+    <>
+      <path d="M9 9h10v11H9z" />
+      <path d="M15 9V4H5v11h4" />
+    </>
+  ),
+  check: <path d="M5 13l4 4L19 7" />,
+  close: (
+    <>
+      <path d="M6 6l12 12" />
+      <path d="M18 6L6 18" />
     </>
   ),
 }

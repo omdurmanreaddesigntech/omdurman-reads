@@ -46,6 +46,7 @@ import Vision from './components/Vision'
 import Goals from './components/Goals'
 import WhatWeDo from './components/WhatWeDo'
 import Offices from './components/Offices'
+import GalleryPreview from './components/GalleryPreview'
 import Future from './components/Future'
 import JoinUs from './components/JoinUs'
 import Footer from './components/Footer'
@@ -62,6 +63,8 @@ import legal from './data/legal.json'
 // from the shell.
 const OfficeDetail = lazy(() => import('./components/OfficeDetail'))
 const LegalPage = lazy(() => import('./components/LegalPage'))
+const ChallengePage = lazy(() => import('./components/ChallengePage'))
+const GalleryPage = lazy(() => import('./components/GalleryPage'))
 
 /**
  * ScrollManager
@@ -152,6 +155,9 @@ function LandingPage() {
         <Offices />
       </Reveal>
       <Reveal>
+        <GalleryPreview />
+      </Reveal>
+      <Reveal>
         <Future />
       </Reveal>
       <Reveal>
@@ -180,6 +186,8 @@ export default function App() {
             <Routes>
               <Route index element={<LandingPage />} />
               <Route path="offices/:officeId" element={<OfficeDetail />} />
+              <Route path="challenge" element={<ChallengePage />} />
+              <Route path="gallery" element={<GalleryPage />} />
               {/* Legal/footer pages: paths come from legal.json so adding a
                * page (or changing its slug) touches data, not routing. */}
               {legal.pages.map((page) => (

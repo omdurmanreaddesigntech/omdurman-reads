@@ -37,58 +37,26 @@
  * here.
  *
  * SEO:
- * Sets document.title and the meta description per office on mount so a
- * shared office link shares the office name, not just the site name.
+ * Sets document.title and the meta description per office via usePageMeta
+ * so a shared office link shares the office name, not just the site name.
  * (Open Graph stays global - index.html - because client-side og updates
  * are not read by crawlers.)
  */
-import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import offices from '../data/offices.json'
 import initiative from '../data/initiative.json'
-
-// The site-level title/description from index.html, captured once so the
-// cleanup restores exactly what the page had before (never hardcoded here).
-const defaultDocumentTitle = document.title
-const defaultMetaDescription = document.querySelector('meta[name="description"]')?.content
-
-function ChevronIcon({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  )
-}
+import usePageMeta from '../hooks/usePageMeta'
+import Icon from './icons'
 
 export default function OfficeDetail() {
   const { officeId } = useParams()
   const office = offices.items.find((item) => item.id === officeId)
   const { detailLabels } = offices
 
-  useEffect(() => {
-    if (office) {
-      document.title = `${office.name} - ${initiative.name}`
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute('content', office.description)
-    }
-    return () => {
-      document.title = defaultDocumentTitle
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute('content', defaultMetaDescription)
-    }
-  }, [office])
+  usePageMeta(
+    office ? `${office.name} - ${initiative.name}` : undefined,
+    office?.description,
+  )
 
   // Not-found state: keep the URL, say the office does not exist, and offer
   // the way home. Never invents an office to satisfy a bad id.
@@ -122,7 +90,7 @@ export default function OfficeDetail() {
           to="/#offices"
           className="inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-ink transition-colors hover:text-primary"
         >
-          <ChevronIcon className="h-4 w-4 rotate-180 rtl:rotate-0" />
+          <Icon name="chevron" className="h-4 w-4 rotate-180 rtl:rotate-0" />
           {detailLabels.backToOffices}
         </Link>
 
@@ -198,7 +166,10 @@ export default function OfficeDetail() {
                 to={`/offices/${previousOffice.id}`}
                 className="group flex items-center gap-3 rounded-card border border-border-soft p-4 text-start transition-[transform,border-color,box-shadow] duration-300 hover:border-accent/60 hover:shadow-card"
               >
-                <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 rtl:rotate-0 text-muted-ink transition-colors group-hover:text-primary" />
+                <Icon
+                  name="chevron"
+                  className="h-4 w-4 shrink-0 rotate-180 rtl:rotate-0 text-muted-ink transition-colors group-hover:text-primary"
+                />
                 <span className="min-w-0">
                   <span className="block text-xs font-bold text-muted-ink">
                     {detailLabels.previousOffice}
@@ -222,7 +193,10 @@ export default function OfficeDetail() {
                   </span>
                   <span className="block truncate font-bold text-foreground">{nextOffice.name}</span>
                 </span>
-                <ChevronIcon className="h-4 w-4 shrink-0 text-muted-ink transition-colors group-hover:text-primary" />
+                <Icon
+                  name="chevron"
+                  className="h-4 w-4 shrink-0 text-muted-ink transition-colors group-hover:text-primary"
+                />
               </Link>
             )}
           </nav>

@@ -22,52 +22,22 @@
  * App.jsx (routes built from legal.json `pages[].path`).
  *
  * SEO:
- * Sets document.title and the meta description per page on mount, and
- * restores the site defaults on unmount (mirrors OfficeDetail).
+ * Sets document.title and the meta description per page via usePageMeta,
+ * and restores the site defaults on unmount (mirrors OfficeDetail).
  */
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import legal from '../data/legal.json'
 import initiative from '../data/initiative.json'
-
-const defaultDocumentTitle = document.title
-const defaultMetaDescription = document.querySelector('meta[name="description"]')?.content
-
-function ChevronIcon({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  )
-}
+import usePageMeta from '../hooks/usePageMeta'
+import Icon from './icons'
 
 export default function LegalPage({ pageId }) {
   const page = legal.pages.find((item) => item.id === pageId)
 
-  useEffect(() => {
-    if (page) {
-      document.title = `${page.label} - ${initiative.name}`
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute('content', page.description)
-    }
-    return () => {
-      document.title = defaultDocumentTitle
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute('content', defaultMetaDescription)
-    }
-  }, [page])
+  usePageMeta(
+    page ? `${page.label} - ${initiative.name}` : undefined,
+    page?.description,
+  )
 
   // Unknown id: keep the URL, show the site's not-found copy, offer home.
   // Never invents a legal page to satisfy a bad id.
@@ -94,7 +64,7 @@ export default function LegalPage({ pageId }) {
           to="/"
           className="inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-ink transition-colors hover:text-primary"
         >
-          <ChevronIcon className="h-4 w-4 rotate-180 rtl:rotate-0" />
+          <Icon name="chevron" className="h-4 w-4 rotate-180 rtl:rotate-0" />
           {legal.backLabel}
         </Link>
 

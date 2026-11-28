@@ -9,12 +9,15 @@
     { "id": "vision", "label": "رؤيتنا" },
     { "id": "what-we-do", "label": "ما نقدمه" },
     { "id": "offices", "label": "مكاتبنا" },
+    { "id": "gallery", "label": "المعرض", "path": "/gallery" },
+    { "id": "challenge", "label": "تحدي القراءة", "path": "/challenge" },
     { "id": "join", "label": "انضم إلينا" }
   ],
   "hero": {
     "headline": "أُمدرمان تقرأ",
     "description": "مبادرة مجتمعية تطوعية لإحياء ثقافة القراءة وتعزيز المعرفة والثقافة في أمدرمان.",
-    "ctaLabel": "انضم إلينا"
+    "ctaLabel": "انضم إلينا",
+    "challengeTeaserLabel": "تحدي القراءة الأسبوعي · يفتح كل جمعة"
   },
   "about": {
     "title": "عن المبادرة",

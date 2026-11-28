@@ -10,8 +10,8 @@
  * Unknown URLs now return a real HTTP 404 from Netlify (netlify.toml
  * catch-all serves index.html with status 404); this component is what the
  * SPA renders for that case. It sets its own document.title and meta
- * description so browser history/tabs and shared links carry a 404-specific
- * label, mirroring the per-page SEO pattern in OfficeDetail/LegalPage.
+ * description via usePageMeta so browser history/tabs and shared links
+ * carry a 404-specific label, mirroring OfficeDetail/LegalPage.
  *
  * Used by:
  * App.jsx (route "*").
@@ -21,14 +21,9 @@
  * `initiative.navigation` (labels for the section quick links) from
  * src/data/initiative.json. Nothing is hardcoded.
  */
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import initiative from '../data/initiative.json'
-
-// The site-level title/description from index.html, captured once so the
-// cleanup restores exactly what the page had before (never hardcoded here).
-const defaultDocumentTitle = document.title
-const defaultMetaDescription = document.querySelector('meta[name="description"]')?.content
+import usePageMeta from '../hooks/usePageMeta'
 
 // Sections worth linking back into from a dead end: main narrative anchors
 // that exist on the landing page. Labels come from the navigation data.
@@ -37,18 +32,7 @@ const quickLinkIds = ['offices', 'join']
 export default function NotFound() {
   const { notFound } = initiative
 
-  useEffect(() => {
-    document.title = `${notFound.title} - ${initiative.name}`
-    document
-      .querySelector('meta[name="description"]')
-      ?.setAttribute('content', notFound.body)
-    return () => {
-      document.title = defaultDocumentTitle
-      document
-        .querySelector('meta[name="description"]')
-        ?.setAttribute('content', defaultMetaDescription)
-    }
-  }, [notFound])
+  usePageMeta(`${notFound.title} - ${initiative.name}`, notFound.body)
 
   const quickLinks = initiative.navigation.filter((item) =>
     quickLinkIds.includes(item.id),

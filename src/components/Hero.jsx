@@ -36,6 +36,7 @@
  * Decorative shapes are aria-hidden and pointer-events-none so they never
  * interfere with focus or screen readers.
  */
+import { Link } from 'react-router-dom'
 import initiative from '../data/initiative.json'
 import Icon from './icons'
 import JoinButton from './JoinButton'
@@ -80,12 +81,21 @@ export default function Hero() {
           ))}
         </ul>
 
-        {/* Join CTA: visible on every breakpoint (owner reversed the
-         * 2026-08-15 mobile-only rule 2026-08-28). */}
-        <JoinButton
-          label={initiative.hero.ctaLabel}
-          className="btn-primary mt-8 w-full sm:w-auto"
-        />
+        {/* Join CTA + live Weekly Reading Challenge teaser linking to /challenge */}
+        <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+          <JoinButton
+            label={initiative.hero.ctaLabel}
+            className="btn-primary w-full sm:w-auto"
+          />
+          <Link
+            to="/challenge"
+            className="btn-secondary w-full sm:w-auto"
+          >
+            <Icon name="trophy" className="h-4 w-4" />
+            <span>{initiative.hero.challengeTeaserLabel}</span>
+            <Icon name="chevron" className="h-4 w-4 rotate-180" />
+          </Link>
+        </div>
       </div>
     </section>
   )

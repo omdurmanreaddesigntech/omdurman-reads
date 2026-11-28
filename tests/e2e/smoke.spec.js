@@ -12,6 +12,12 @@ const offices = JSON.parse(
 const legal = JSON.parse(
   readFileSync(new URL('../../src/data/legal.json', import.meta.url), 'utf8'),
 )
+const gallery = JSON.parse(
+  readFileSync(new URL('../../src/data/gallery.json', import.meta.url), 'utf8'),
+)
+const challenge = JSON.parse(
+  readFileSync(new URL('../../src/data/challenge.json', import.meta.url), 'utf8'),
+)
 
 // Mirrors src/config/site.js (which imports image assets and cannot be
 // imported in Node). If the URL changes, this test fails loudly.
@@ -56,6 +62,26 @@ test('every legal page renders its label', async ({ page }) => {
 test('unknown routes render the not-found page', async ({ page }) => {
   await page.goto('/does-not-exist')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(initiative.notFound.title)
+})
+
+test('reading challenge page renders heading, friday window, and theme toggle', async ({ page }) => {
+  await page.goto('/challenge')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(challenge.title)
+  await expect(page.getByText(challenge.fridayWindow.heading)).toBeVisible()
+
+  const theme = page.getByRole('button', { name: /التبديل إلى الوضع/ })
+  const before = await page.locator('html').getAttribute('data-theme')
+  await theme.click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before)
+})
+
+test('gallery preview links to dedicated gallery page', async ({ page }) => {
+  await page.goto('/')
+  const galleryLink = page.locator('#gallery').getByRole('link', { name: gallery.previewViewAll })
+  await expect(galleryLink).toBeVisible()
+  await galleryLink.click()
+  await expect(page).toHaveURL(/\/gallery$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(gallery.title)
 })
 
 test.describe('mobile menu', () => {

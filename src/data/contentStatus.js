@@ -38,6 +38,8 @@ export const contentStatus = {
   footerDesign: 'PROVISIONAL',
   legalPages: 'PROVISIONAL',
   achievements: 'NONE_PROVIDED',
+  galleryAlbums: 'NONE_PROVIDED',
+  challengeWeek1: 'NONE_PROVIDED',
   domain: 'CLIENT_REQUIRED',
   englishName: 'CLIENT_REQUIRED',
 }

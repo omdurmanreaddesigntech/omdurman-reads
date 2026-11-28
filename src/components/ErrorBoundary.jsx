@@ -29,12 +29,11 @@
  */
 import { Component } from 'react'
 import { Link } from 'react-router-dom'
+import { DEFAULT_DOCUMENT_TITLE } from '../hooks/usePageMeta'
 
-// The site-level title from index.html, captured once so a recovered
-// boundary can restore exactly what the page had before the error. The
-// landing page never sets its own title, so without this restore the error
-// title would stick after navigating home.
-const defaultDocumentTitle = document.title
+// A recovered boundary restores the site-level title captured by the shared
+// hook module. The landing page never sets its own title, so without this
+// restore the error title would stick after navigating home.
 const errorTitle = 'حدث خطأ غير متوقع - أمدرمان تقرأ'
 
 export default class ErrorBoundary extends Component {
@@ -57,7 +56,7 @@ export default class ErrorBoundary extends Component {
   // titles in effects that run before this, so only the stuck error title
   // (e.g. after navigating home to the title-less landing page) is reset.
   componentDidMount() {
-    if (document.title === errorTitle) document.title = defaultDocumentTitle
+    if (document.title === errorTitle) document.title = DEFAULT_DOCUMENT_TITLE
   }
 
   render() {
