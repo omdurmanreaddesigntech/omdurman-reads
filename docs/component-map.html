@@ -1,0 +1,2411 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Component &amp; Data Map — Omdurman Reads</title>
+  <meta name="description" content="A standalone, interactive field guide to the Omdurman Reads React surface: files, imports, data ownership, routes, tests, and sync couplings.">
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Cairo", "Segoe UI", "system-ui", "sans-serif"],
+            mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("omdurman-reads-theme");
+        if (stored === "light") document.documentElement.dataset.theme = "light";
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    :root {
+      --bg: #02102e;
+      --bg-elev: #061a3c;
+      --panel: #081f47;
+      --card: #0b2a5c;
+      --ink: #ffffff;
+      --muted: #c9d4e8;
+      --faint: #8fa3c8;
+      --hairline: rgba(255, 255, 255, 0.14);
+      --hairline-strong: rgba(255, 255, 255, 0.24);
+      --accent: #7dd3fc;
+      --accent-ink: #02102e;
+      --accent-soft: rgba(125, 211, 252, 0.14);
+      --gold: #fcd34d;
+      --rose: #fda4af;
+      --violet: #c4b5fd;
+      --teal: #5eead4;
+      --blue: #93c5fd;
+      --slate: #cbd5e1;
+      --grid: rgba(255, 255, 255, 0.045);
+      --layer-entry: #fca5a5;
+      --layer-shell: #93c5fd;
+      --layer-content: #5eead4;
+      --layer-shared: #c4b5fd;
+      --layer-data: #fcd34d;
+      --layer-tooling: #cbd5e1;
+      --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+    }
+
+    [data-theme="light"] {
+      --bg: #fbfbfd;
+      --bg-elev: #ffffff;
+      --panel: #f3f5fa;
+      --card: #ffffff;
+      --ink: #0a1b3f;
+      --muted: #43537c;
+      --faint: #6b7a9e;
+      --hairline: rgba(10, 27, 63, 0.14);
+      --hairline-strong: rgba(10, 27, 63, 0.24);
+      --accent: #0b6bcb;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(11, 107, 203, 0.10);
+      --gold: #9a6700;
+      --rose: #b42348;
+      --violet: #6d28d9;
+      --teal: #0f766e;
+      --blue: #1d4ed8;
+      --slate: #475569;
+      --grid: rgba(10, 27, 63, 0.05);
+      --layer-entry: #b91c1c;
+      --layer-shell: #1d4ed8;
+      --layer-content: #0f766e;
+      --layer-shared: #6d28d9;
+      --layer-data: #a16207;
+      --layer-tooling: #475569;
+      --shadow: 0 24px 60px -34px rgba(10, 27, 63, 0.25);
+    }
+
+    * { scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Cairo", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+
+    .blueprint {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, var(--accent-soft), transparent 70%),
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+      background-size: 100% 100%, 56px 56px, 56px 56px;
+      background-position: center top, center top, center top;
+    }
+
+    .eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    .text-ink { color: var(--ink); }
+    .text-muted { color: var(--muted); }
+    .text-faint { color: var(--faint); }
+    .text-accent { color: var(--accent); }
+    .bg-app { background: var(--bg); }
+    .bg-elev { background: var(--bg-elev); }
+    .bg-panel { background: var(--panel); }
+    .bg-card { background: var(--card); }
+    .border-hairline { border-color: var(--hairline); }
+    .divide-hairline > * + * { border-top: 1px solid var(--hairline); }
+
+    .panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--hairline); border-radius: 0.85rem; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 0.18rem 0.5rem;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--muted);
+      background: transparent;
+      white-space: nowrap;
+    }
+    .chip-sm { font-size: 9px; padding: 0.1rem 0.35rem; gap: 0.25rem; }
+    .chip-button { cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s; }
+    .chip-button:hover { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+    .chip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .chip-accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
+
+    .layer-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--dot, var(--muted));
+      flex: none;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot, var(--muted)) 18%, transparent);
+    }
+
+    .mark {
+      background: var(--accent-soft);
+      color: var(--ink);
+      border-radius: 0.15rem;
+      padding: 0 0.1rem;
+    }
+
+    .stat { background: var(--bg); padding: 1rem 1.1rem; }
+    .stat:last-child { grid-column: span 2; }
+    .stat-value { font-size: 1.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .stat-label { margin-top: 0.35rem; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+    @media (min-width: 1024px) { .stat:last-child { grid-column: span 1; } }
+
+    .toolbar {
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.85rem 0.65rem;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+    }
+    .tab:hover { color: var(--ink); }
+    .tab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+    .tab-count {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--faint);
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 0.05rem 0.35rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .tab[aria-selected="true"] .tab-count { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 0.32rem 0.6rem;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .filter-chip:hover { color: var(--ink); border-color: var(--hairline-strong); }
+    .filter-chip[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .filter-chip[aria-pressed="true"] .layer-dot { background: var(--accent-ink); box-shadow: none; }
+    .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .input {
+      width: 100%;
+      border: 1px solid var(--hairline);
+      border-radius: 0.6rem;
+      background: var(--bg-elev);
+      color: var(--ink);
+      padding: 0.55rem 2.1rem 0.55rem 2.1rem;
+      font-size: 12px;
+    }
+    .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+    .input::placeholder { color: var(--faint); }
+
+    .select {
+      border: 1px solid var(--hairline);
+      border-radius: 0.6rem;
+      background: var(--bg-elev);
+      color: var(--ink);
+      padding: 0.5rem 0.65rem;
+      font-size: 12px;
+    }
+    .select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      border: 1px solid var(--hairline);
+      border-radius: 0.55rem;
+      padding: 0.45rem 0.65rem;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      transition: color 0.15s, border-color 0.15s, background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { color: var(--ink); border-color: var(--hairline-strong); background: var(--panel); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-accent:hover { background: var(--accent); color: var(--accent-ink); filter: brightness(1.08); }
+
+    .seg {
+      padding: 0.35rem 0.6rem;
+      border-radius: 0.4rem;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .seg:hover { color: var(--ink); }
+    .seg[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    .seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+      min-height: 2.1rem;
+      padding: 0.3rem 0.5rem;
+      border-radius: 0.5rem;
+      cursor: default;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tree-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+    .tree-row.is-match { background: var(--accent-soft); }
+    .tree-row.is-ancestor { color: var(--muted); }
+    .tree-chevron {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      color: var(--faint);
+      transition: transform 0.18s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    details[open] > summary .tree-chevron { transform: rotate(90deg); }
+    .tree-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tree-path {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tree-badges { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; flex: none; }
+    .tree-info {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--faint);
+      border: 1px solid transparent;
+      opacity: 0.5;
+      flex: none;
+      transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .tree-row:hover .tree-info, .tree-info:focus-visible { opacity: 1; }
+    .tree-info:hover { color: var(--ink); border-color: var(--hairline); background: var(--bg-elev); }
+    .tree-children { margin-left: 1.05rem; padding-left: 0.75rem; border-left: 1px solid var(--hairline); }
+    .tree-root { margin: 0; padding: 0; list-style: none; }
+    .tree-root ul { margin: 0; padding: 0; list-style: none; }
+    summary { list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .data-table th {
+      text-align: left;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 700;
+      padding: 0.7rem 0.75rem;
+      border-bottom: 1px solid var(--hairline);
+      white-space: nowrap;
+    }
+    .data-table td { padding: 0.8rem 0.75rem; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+    .data-table tbody tr { transition: background 0.15s; }
+    .data-table tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+    .data-table tbody tr:last-child td { border-bottom: 0; }
+
+    .severity {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-radius: 999px;
+      padding: 0.15rem 0.5rem;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid;
+    }
+    .severity-high { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 40%, transparent); background: color-mix(in srgb, var(--rose) 12%, transparent); }
+    .severity-medium { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); background: color-mix(in srgb, var(--gold) 12%, transparent); }
+    .severity-low { color: var(--muted); border-color: var(--hairline); background: var(--panel); }
+    .severity-info { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
+
+    dialog.file-dialog {
+      width: min(760px, calc(100vw - 1.5rem));
+      max-height: min(86vh, 920px);
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 1rem;
+      background: var(--bg-elev);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    dialog.file-dialog::backdrop { background: rgba(2, 16, 46, 0.66); backdrop-filter: blur(5px); }
+    .dialog-scroll { max-height: min(86vh, 920px); overflow-y: auto; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.5rem;
+      transform: translateX(-50%) translateY(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 60;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .skip-link {
+      position: fixed;
+      left: 1rem;
+      top: 1rem;
+      z-index: 100;
+      transform: translateY(-200%);
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 0.6rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    @media (max-width: 639px) {
+      .tree-path { display: none; }
+      .tree-row { gap: 0.4rem; }
+      .tab-count { display: none; }
+      .tab { padding: 0.75rem 0.5rem; font-size: 11px; }
+      .layers-scroll {
+        mask-image: linear-gradient(to right, #000 90%, transparent);
+        -webkit-mask-image: linear-gradient(to right, #000 90%, transparent);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+
+<body class="blueprint min-h-screen font-sans">
+  <a class="skip-link" href="#main">Skip to the map</a>
+
+  <header class="relative border-b border-hairline">
+    <div class="mx-auto max-w-[1180px] px-5 pb-8 pt-10 md:px-8 md:pb-10 md:pt-14">
+      <div class="flex items-start justify-between gap-5">
+        <div class="min-w-0">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-hairline bg-panel text-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+                <path d="M12 6.5C10 5 6.8 4.3 4 4.8v14c2.8-.5 6 .2 8 1.7 2-1.5 5.2-2.2 8-1.7v-14c-2.8-.5-6 .2-8 1.7z"/>
+                <path d="M12 6.5v14"/>
+              </svg>
+            </span>
+            <div>
+              <p class="eyebrow">Field guide · 01</p>
+              <p class="mt-0.5 text-xs font-bold text-muted">أمدرمان تقرأ <span class="text-faint">/ Omdurman Reads</span></p>
+            </div>
+          </div>
+          <h1 class="mt-6 max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight text-ink md:text-6xl" style="text-wrap: balance">Component &amp; Data Map</h1>
+          <p class="mt-4 max-w-2xl text-sm leading-7 text-muted md:text-base">A file-by-file field guide to the initiative's React surface — what imports what, which file owns each piece of content, and where a change ripples.</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <span class="chip hidden sm:inline-flex"><span class="layer-dot" style="--dot: var(--accent)"></span>HEAD bca3c64</span>
+          <button id="theme-toggle" type="button" class="btn h-10 w-10 !p-0" aria-label="Switch to light theme" aria-pressed="false">
+            <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>
+            </svg>
+            <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="hidden h-4 w-4" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="stats" class="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-hairline bg-[var(--hairline)] sm:grid-cols-3 lg:grid-cols-5"></div>
+      <p id="snapshot-line" class="mt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint"></p>
+    </div>
+  </header>
+
+  <div class="toolbar sticky top-0 z-30 border-b border-hairline">
+    <div class="mx-auto max-w-[1180px] px-5 md:px-8">
+      <nav class="-mb-px flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Map views">
+        <button class="tab" role="tab" id="tab-tree" aria-controls="view-tree" aria-selected="true" data-tab="tree">Tree <span class="tab-count" data-count="tree">—</span></button>
+        <button class="tab" role="tab" id="tab-files" aria-controls="view-files" aria-selected="false" tabindex="-1" data-tab="files">Files <span class="tab-count" data-count="files">—</span></button>
+        <button class="tab" role="tab" id="tab-data" aria-controls="view-data" aria-selected="false" tabindex="-1" data-tab="data">Data flow <span class="tab-count" data-count="data">—</span></button>
+        <button class="tab" role="tab" id="tab-routes" aria-controls="view-routes" aria-selected="false" tabindex="-1" data-tab="routes">Routes &amp; tests <span class="tab-count" data-count="routes">—</span></button>
+        <button class="tab" role="tab" id="tab-couplings" aria-controls="view-couplings" aria-selected="false" tabindex="-1" data-tab="couplings">Couplings <span class="tab-count" data-count="couplings">—</span></button>
+      </nav>
+
+      <div class="filter-bar flex flex-col gap-3 py-3">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div class="relative min-w-0 flex-1">
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.2-3.2"/>
+            </svg>
+            <input id="search" class="input" type="search" placeholder="Search files, paths, data keys, props…" autocomplete="off" spellcheck="false" aria-label="Search the map">
+            <kbd class="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-hairline px-1.5 py-0.5 font-mono text-[10px] text-faint sm:block">/</kbd>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="sr-only" for="data-source">Filter by data source</label>
+            <select id="data-source" class="select min-w-0 flex-1 lg:flex-none"></select>
+            <button id="reset" class="btn" type="button" data-reset disabled>Reset</button>
+          </div>
+        </div>
+
+        <div class="layers-scroll flex items-center gap-2 overflow-x-auto pb-0.5">
+          <span class="eyebrow shrink-0">Layers</span>
+          <div id="layer-chips" class="flex items-center gap-1.5"></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <p id="result-count" class="text-[11px] font-semibold text-muted" aria-live="polite">—</p>
+          <p id="filter-note" class="hidden text-right text-[11px] leading-5 text-faint">Search applies everywhere. Layer filters skip Routes; data-source filters apply to Tree, Files, and Data.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="main" class="mx-auto max-w-[1180px] px-5 py-8 md:px-8 md:py-10">
+    <section id="view-tree" role="tabpanel" aria-labelledby="tab-tree" tabindex="0">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p class="eyebrow">01 / Tree</p>
+          <h2 id="tree-title" class="mt-1 text-2xl font-extrabold tracking-tight text-ink md:text-3xl">The runtime tree</h2>
+          <p id="tree-subtitle" class="mt-1 max-w-2xl text-sm leading-6 text-muted">index.html → main.jsx → App.jsx → shell, routes, sections, shared parts. Data files appear as chips on the rows that read them; shared code repeats and is marked.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-hairline bg-panel p-1" role="group" aria-label="Tree mode">
+            <button class="seg" type="button" data-tree-mode="runtime" aria-pressed="true">Runtime</button>
+            <button class="seg" type="button" data-tree-mode="folders" aria-pressed="false">Folders</button>
+            <button class="seg" type="button" data-tree-mode="data" aria-pressed="false">Data reverse</button>
+          </div>
+          <button class="btn" type="button" data-expand>Expand all</button>
+          <button class="btn" type="button" data-collapse>Collapse all</button>
+        </div>
+      </div>
+
+      <div id="tree-legend" class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2"></div>
+      <div id="tree-root" class="mt-4 rounded-2xl border border-hairline bg-panel p-2 shadow-[var(--shadow)] md:p-4"></div>
+      <div id="tree-empty" class="mt-4 hidden rounded-2xl border border-hairline bg-panel"></div>
+    </section>
+
+    <section id="view-files" role="tabpanel" aria-labelledby="tab-files" tabindex="0" hidden>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="eyebrow">02 / Files</p>
+          <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink md:text-3xl">Every file, one row</h2>
+          <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">Runtime, data, tests, build, deploy, docs. Click a file for props, state, effects, accessibility notes, and the exact data keys it reads.</p>
+        </div>
+        <p id="files-count" class="shrink-0 text-sm font-semibold text-muted"></p>
+      </div>
+      <div id="files-table" class="mt-6 hidden overflow-hidden rounded-2xl border border-hairline bg-panel md:block"></div>
+      <div id="files-cards" class="mt-6 grid gap-3 md:hidden"></div>
+      <div id="files-empty" class="mt-6 hidden rounded-2xl border border-hairline bg-panel"></div>
+    </section>
+
+    <section id="view-data" role="tabpanel" aria-labelledby="tab-data" tabindex="0" hidden>
+      <p class="eyebrow">03 / Data flow</p>
+      <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink md:text-3xl">Content has one owner</h2>
+      <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">Each data file is the source of truth. The cards show every direct consumer; transitive reads are visible by following the runtime tree.</p>
+      <div id="data-root" class="mt-6 grid gap-4"></div>
+      <div id="data-empty" class="mt-6 hidden rounded-2xl border border-hairline bg-panel"></div>
+    </section>
+
+    <section id="view-routes" role="tabpanel" aria-labelledby="tab-routes" tabindex="0" hidden>
+      <p class="eyebrow">04 / Routes &amp; tests</p>
+      <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink md:text-3xl">Four routes, four gates</h2>
+      <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">The route table, then the tests that pin the data and browser contracts.</p>
+      <div id="routes-root" class="mt-6 grid gap-3 lg:grid-cols-2"></div>
+      <div id="routes-empty" class="mt-6 hidden rounded-2xl border border-hairline bg-panel"></div>
+
+      <h3 class="mt-10 text-lg font-extrabold text-ink">Test coverage</h3>
+      <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">Two unit gates, one browser smoke suite, and one on-demand performance report.</p>
+      <div id="tests-root" class="mt-4 grid gap-3 lg:grid-cols-2"></div>
+      <div id="tests-empty" class="mt-4 hidden rounded-2xl border border-hairline bg-panel"></div>
+    </section>
+
+    <section id="view-couplings" role="tabpanel" aria-labelledby="tab-couplings" tabindex="0" hidden>
+      <p class="eyebrow">05 / Couplings</p>
+      <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink md:text-3xl">Where a change ripples</h2>
+      <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">Ten sync traps found while mapping the code. Severity is about blast radius, not code quality.</p>
+      <div id="couplings-root" class="mt-6 grid gap-4"></div>
+      <div id="couplings-empty" class="mt-6 hidden rounded-2xl border border-hairline bg-panel"></div>
+    </section>
+  </main>
+
+  <footer class="border-t border-hairline">
+    <div class="mx-auto flex max-w-[1180px] flex-col gap-3 px-5 py-8 md:px-8 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-xs leading-6 text-muted">Snapshot at HEAD <span class="font-mono text-ink">bca3c64</span> · generated 2026-11-28. Not a live scanner.</p>
+      <p class="text-xs leading-6 text-faint">Standalone demo · Tailwind Play CDN · no app source touched</p>
+    </div>
+  </footer>
+
+  <dialog id="file-dialog" class="file-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-scroll">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-elev px-5 py-3">
+        <p class="eyebrow">File record</p>
+        <button type="button" class="btn h-8 w-8 !p-0" data-close-dialog aria-label="Close details">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-4 w-4" aria-hidden="true">
+            <path d="m4 4 8 8M12 4l-8 8"/>
+          </svg>
+        </button>
+      </div>
+      <div id="dialog-content" class="p-5 md:p-6"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const MAP_DATA = /* MAP_DATA_START */ {
+      meta: {
+        project: "أمدرمان تقرأ",
+        projectEn: "Omdurman Reads",
+        title: "Component & Data Map",
+        head: "bca3c64",
+        headDate: "2026-09-09",
+        generated: "2026-11-28",
+        offices: 10
+      },
+      layers: {
+        entry: { label: "Entry", color: "var(--layer-entry)", blurb: "Boot chain and global styles." },
+        shell: { label: "Shell", color: "var(--layer-shell)", blurb: "Chrome that wraps every route." },
+        content: { label: "Content", color: "var(--layer-content)", blurb: "Landing sections and detail pages." },
+        shared: { label: "Shared", color: "var(--layer-shared)", blurb: "Reused primitives and hooks." },
+        data: { label: "Data", color: "var(--layer-data)", blurb: "Copy, config, and brand assets." },
+        tooling: { label: "Tooling", color: "var(--layer-tooling)", blurb: "Tests, build, deploy, docs." }
+      },
+      files: [
+        {
+          id: "index-html",
+          path: "index.html",
+          name: "index.html",
+          layer: "entry",
+          kind: "html",
+          purpose: "SPA shell: mounts main.jsx, owns SEO/OG meta, the theme boot script, and JSON-LD.",
+          imports: ["main"],
+          importedBy: [],
+          reads: ["localStorage['omdurman-reads-theme']"],
+          owns: ["title", "meta description", "og:*", "twitter:*", "theme-color", "JSON-LD"],
+          effects: "Inline boot script sets data-theme before first paint.",
+          a11y: "lang=ar dir=rtl on the document; #root is the app mount.",
+          notes: "Boot script is one line; a CSP hash would pin it (see public/_headers)."
+        },
+        {
+          id: "main",
+          path: "src/main.jsx",
+          name: "main.jsx",
+          layer: "entry",
+          kind: "entry",
+          purpose: "React entry: StrictMode + BrowserRouter, then App.",
+          imports: ["fonts", "css", "app"],
+          importedBy: ["index-html"],
+          notes: "Import order is intentional: fonts → CSS → App."
+        },
+        {
+          id: "fonts",
+          path: "src/fonts.js",
+          name: "fonts.js",
+          layer: "entry",
+          kind: "entry",
+          purpose: "Injects preload links for the two hero-critical Cairo weights.",
+          imports: [],
+          importedBy: ["main"],
+          reads: ["@fontsource/cairo woff2 URLs"],
+          notes: "Only 400 + 700 are preloaded; 500 is declared but not preloaded."
+        },
+        {
+          id: "css",
+          path: "src/index.css",
+          name: "index.css",
+          layer: "entry",
+          kind: "css",
+          purpose: "Design tokens, light-theme overrides, layout utilities, and component classes.",
+          imports: [],
+          importedBy: ["main"],
+          owns: ["@theme tokens", "html[data-theme=light]", "py-section / section-dvh", "container-page", "btn-primary / btn-secondary", "reveal / stagger", "reduced-motion"],
+          notes: "Class names in components are the styling contract; no CSS modules."
+        },
+        {
+          id: "app",
+          path: "src/App.jsx",
+          name: "App.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "App shell + router: skip link, Navbar, routes, Footer, BackToTop, and a route-keyed error boundary.",
+          imports: ["navbar", "hero", "about", "vision", "goals", "whatwedo", "offices", "future", "joinus", "footer", "reveal", "backtotop", "notfound", "errorboundary", "officedetail", "legalpage", "legaljson"],
+          importedBy: ["main"],
+          reads: ["legal.pages[].path", "legal.pages[].id"],
+          effects: "ScrollManager: hash → scrollIntoView; path change → scrollTo(0,0).",
+          a11y: "Skip link; main#main; route-keyed ErrorBoundary.",
+          notes: "Lazy-loads OfficeDetail + LegalPage; the shell stays outside the boundary."
+        },
+        {
+          id: "navbar",
+          path: "src/components/Navbar.jsx",
+          name: "Navbar.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "Fixed header with brand, section nav, mobile menu, theme toggle, and scroll-spy.",
+          imports: ["initiative", "brandlogo", "joinbutton", "themetoggle"],
+          importedBy: ["app"],
+          reads: ["initiative.navigation[].id", "initiative.navigation[].label"],
+          state: "isMenuOpen · isScrolled · activeId",
+          effects: "IO sentinel → isScrolled; scroll-spy on /; Escape + outside click close.",
+          a11y: "aria-expanded/controls; focus restore; aria-current.",
+          notes: "The only stateful nav; shared across every route."
+        },
+        {
+          id: "footer",
+          path: "src/components/Footer.jsx",
+          name: "Footer.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "Minimal footer: copyright and legal links.",
+          imports: ["initiative", "legaljson"],
+          importedBy: ["app"],
+          reads: ["initiative.copyright", "legal.pages[].id", "legal.pages[].path", "legal.pages[].label"],
+          notes: "Logo and quick nav were removed 2026-08-13; BrandLogo is Navbar-only."
+        },
+        {
+          id: "backtotop",
+          path: "src/components/BackToTop.jsx",
+          name: "BackToTop.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "Fixed scroll-to-top button, visible after 600px.",
+          imports: ["icons"],
+          importedBy: ["app"],
+          state: "isVisible",
+          effects: "IO sentinel with a 600px rootMargin.",
+          a11y: "aria-label; invisible when hidden.",
+          notes: "Uses the arrow-up icon from icons.jsx."
+        },
+        {
+          id: "reveal",
+          path: "src/components/Reveal.jsx",
+          name: "Reveal.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "Fades and lifts a section the first time it enters the viewport.",
+          imports: [],
+          importedBy: ["app"],
+          props: "children, className",
+          state: "visible",
+          effects: "IO threshold 0.15; disconnects after first reveal.",
+          a11y: "Content stays visible if IO is missing; reduced motion handled globally.",
+          notes: "Wraps every landing section except Hero."
+        },
+        {
+          id: "errorboundary",
+          path: "src/components/ErrorBoundary.jsx",
+          name: "ErrorBoundary.jsx",
+          layer: "shell",
+          kind: "component",
+          purpose: "Route-keyed error boundary for the page area.",
+          imports: [],
+          importedBy: ["app"],
+          state: "hasError",
+          effects: "componentDidCatch sets the title; componentDidMount restores it.",
+          a11y: "Static Arabic fallback + home link; Navbar/Footer stay outside.",
+          notes: "No console.* calls on purpose."
+        },
+        {
+          id: "hero",
+          path: "src/components/Hero.jsx",
+          name: "Hero.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Hero: headline, description, tagline, three activity chips, and the join CTA.",
+          imports: ["initiative", "icons", "joinbutton"],
+          importedBy: ["app"],
+          reads: ["initiative.hero.headline", "initiative.hero.description", "initiative.hero.ctaLabel", "initiative.tagline", "initiative.whatWeDo.items[0..2]"],
+          a11y: "Single h1; decorative shapes are aria-hidden.",
+          notes: "Chips reuse the first three whatWeDo items so they never drift."
+        },
+        {
+          id: "about",
+          path: "src/components/About.jsx",
+          name: "About.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "About chapter in a deep-blue panel.",
+          imports: ["initiative"],
+          importedBy: ["app"],
+          reads: ["initiative.descriptor", "initiative.about.title", "initiative.about.emphasis", "initiative.about.paragraphs[]"],
+          notes: "Renders its own h2 inside the panel."
+        },
+        {
+          id: "vision",
+          path: "src/components/Vision.jsx",
+          name: "Vision.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Paired vision and mission columns.",
+          imports: ["initiative"],
+          importedBy: ["app"],
+          reads: ["initiative.vision.title", "initiative.vision.paragraphs[]", "initiative.mission.title", "initiative.mission.paragraphs[]"],
+          notes: "Two h2s; no SectionHeading."
+        },
+        {
+          id: "goals",
+          path: "src/components/Goals.jsx",
+          name: "Goals.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Six goals as a hairline card grid.",
+          imports: ["goalsjson", "goalcard", "sectionheading"],
+          importedBy: ["app"],
+          reads: ["goals.title", "goals.intro", "goals.items[]"],
+          notes: "ul.stagger sequences card entry inside Reveal."
+        },
+        {
+          id: "whatwedo",
+          path: "src/components/WhatWeDo.jsx",
+          name: "WhatWeDo.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Six activity areas in a bento grid.",
+          imports: ["initiative", "sectionheading", "whatwedocard"],
+          importedBy: ["app"],
+          reads: ["initiative.whatWeDo.title", "initiative.whatWeDo.intro", "initiative.whatWeDo.items[]"],
+          state: "pinnedId",
+          effects: "pointerdown outside [data-wwd-card] unpins on touch.",
+          notes: "Lead = first item, closer = last, regular in between."
+        },
+        {
+          id: "offices",
+          path: "src/components/Offices.jsx",
+          name: "Offices.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Office org chart: head office plus the branch grid.",
+          imports: ["officesjson", "sectionheading", "officecard"],
+          importedBy: ["app"],
+          reads: ["offices.title", "offices.intro[]", "offices.closing", "offices.readMoreLabel", "offices.items[]"],
+          notes: "Head office = items[0]; partial-row centering is dormant with 9 branches."
+        },
+        {
+          id: "future",
+          path: "src/components/Future.jsx",
+          name: "Future.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Forward direction paragraphs.",
+          imports: ["initiative", "sectionheading"],
+          importedBy: ["app"],
+          reads: ["initiative.future.title", "initiative.future.paragraphs[]"],
+          notes: "Uses the tight section spacing."
+        },
+        {
+          id: "joinus",
+          path: "src/components/JoinUs.jsx",
+          name: "JoinUs.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "Final join CTA with the WhatsApp button.",
+          imports: ["initiative", "sectionheading", "joinbutton"],
+          importedBy: ["app"],
+          reads: ["initiative.join.title", "initiative.join.lines[]", "initiative.join.opening", "initiative.join.body", "initiative.join.closing", "initiative.join.ctaLabel"],
+          notes: "JoinButton centralizes the link and placeholder states."
+        },
+        {
+          id: "officedetail",
+          path: "src/components/OfficeDetail.jsx",
+          name: "OfficeDetail.jsx",
+          layer: "content",
+          kind: "component",
+          load: "lazy",
+          purpose: "One office page: name, description, structured details, leaders, and prev/next.",
+          imports: ["officesjson", "initiative"],
+          importedBy: ["app"],
+          reads: ["offices.items[].id", "offices.items[].name", "offices.items[].description", "offices.items[].details[]", "offices.items[].leaders[]", "offices.detailLabels.*", "initiative.name"],
+          effects: "Sets document.title + meta description; restores on unmount.",
+          a11y: "h1/h2 hierarchy; ol/ul semantics; prev/next nav.",
+          notes: "Lazy chunk. Reads details.length / leaders.length unguarded."
+        },
+        {
+          id: "legalpage",
+          path: "src/components/LegalPage.jsx",
+          name: "LegalPage.jsx",
+          layer: "content",
+          kind: "component",
+          load: "lazy",
+          purpose: "One legal page from legal.json.",
+          imports: ["legaljson", "initiative"],
+          importedBy: ["app"],
+          reads: ["legal.pages[].id", "legal.pages[].label", "legal.pages[].description", "legal.pages[].intro", "legal.pages[].sections[]", "legal.backLabel", "initiative.name", "initiative.notFound.*"],
+          effects: "Sets title + meta description; restores on unmount.",
+          a11y: "Single h1; section h2s; back link.",
+          notes: "Lazy chunk; unknown id renders an in-page not-found state."
+        },
+        {
+          id: "notfound",
+          path: "src/components/NotFound.jsx",
+          name: "NotFound.jsx",
+          layer: "content",
+          kind: "component",
+          purpose: "In-app 404 with quick links.",
+          imports: ["initiative"],
+          importedBy: ["app"],
+          reads: ["initiative.notFound.*", "initiative.navigation (offices/join)"],
+          effects: "Sets 404 title + meta; restores on unmount.",
+          a11y: "Single h1; link list.",
+          notes: "Static public/404.html exists for requests Netlify cannot rewrite."
+        },
+        {
+          id: "goalcard",
+          path: "src/components/GoalCard.jsx",
+          name: "GoalCard.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "One goal card.",
+          imports: [],
+          importedBy: ["goals"],
+          props: "goal.title, goal.description",
+          notes: "Hover lift + accent border; reduced motion handled globally."
+        },
+        {
+          id: "whatwedocard",
+          path: "src/components/WhatWeDoCard.jsx",
+          name: "WhatWeDoCard.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "One activity card in lead / regular / full variants.",
+          imports: ["icons"],
+          importedBy: ["whatwedo"],
+          props: "item.icon, item.title, item.description, variant, pinned, onActivate",
+          effects: "Tap pin via matchMedia('(hover: none)').",
+          a11y: "Decorative icons; the title carries the name.",
+          notes: "Icon key falls back to book."
+        },
+        {
+          id: "officecard",
+          path: "src/components/OfficeCard.jsx",
+          name: "OfficeCard.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "One office card with a read-more link.",
+          imports: [],
+          importedBy: ["offices"],
+          props: "office.id, office.name, office.description, readMoreLabel, isHead",
+          notes: "Links to /offices/<id>; leaders stay on the detail page."
+        },
+        {
+          id: "sectionheading",
+          path: "src/components/SectionHeading.jsx",
+          name: "SectionHeading.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "Shared section h2.",
+          imports: [],
+          importedBy: ["goals", "whatwedo", "offices", "future", "joinus"],
+          props: "title, className",
+          notes: "Used by five landing sections."
+        },
+        {
+          id: "joinbutton",
+          path: "src/components/JoinButton.jsx",
+          name: "JoinButton.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "WhatsApp CTA with a real-link state and a disabled placeholder state.",
+          imports: ["site"],
+          importedBy: ["hero", "joinus", "navbar"],
+          reads: ["isWhatsappAvailable()", "siteConfig.whatsappCommunityUrl"],
+          props: "label, className, onClick",
+          notes: "Swapping states touches site.js only."
+        },
+        {
+          id: "brandlogo",
+          path: "src/components/BrandLogo.jsx",
+          name: "BrandLogo.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "Brand logo with WebP + JPEG fallback in a white chip.",
+          imports: ["site", "initiative"],
+          importedBy: ["navbar"],
+          reads: ["brandAssets.logo", "brandAssets.logoWebp", "initiative.name"],
+          notes: "Used by Navbar only; the footer logo was removed 2026-08-13."
+        },
+        {
+          id: "themetoggle",
+          path: "src/components/ThemeToggle.jsx",
+          name: "ThemeToggle.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "Navy/paper theme switch with sun/moon icons.",
+          imports: ["usetheme"],
+          importedBy: ["navbar"],
+          reads: ["theme", "toggleTheme"],
+          a11y: "aria-pressed; label chip on hover/focus.",
+          notes: "State lives in useTheme."
+        },
+        {
+          id: "icons",
+          path: "src/components/icons.jsx",
+          name: "icons.jsx",
+          layer: "shared",
+          kind: "component",
+          purpose: "Seven inline SVG icons keyed by name.",
+          imports: [],
+          importedBy: ["hero", "whatwedocard", "backtotop"],
+          reads: ["name key"],
+          notes: "Fallback is the book icon; arrow-up serves BackToTop."
+        },
+        {
+          id: "usetheme",
+          path: "src/hooks/useTheme.js",
+          name: "useTheme.js",
+          layer: "shared",
+          kind: "hook",
+          purpose: "Theme state, persistence, and <html data-theme> sync.",
+          imports: [],
+          importedBy: ["themetoggle"],
+          reads: ["localStorage['omdurman-reads-theme']", "<html data-theme>", "#theme-color"],
+          effects: "Applies theme + meta; View Transition API page-turn.",
+          notes: "THEME_KEY must match the index.html boot script."
+        },
+        {
+          id: "site",
+          path: "src/config/site.js",
+          name: "site.js",
+          layer: "data",
+          kind: "config",
+          purpose: "Public config: WhatsApp URL, social/contact placeholders, logo assets, and availability check.",
+          imports: ["logo-jpeg", "logo-webp"],
+          importedBy: ["joinbutton", "brandlogo", "test-site"],
+          owns: ["siteConfig.whatsappCommunityUrl", "siteConfig.social", "siteConfig.contact", "brandAssets", "isWhatsappAvailable()"],
+          examples: ["whatsappCommunityUrl", "brandAssets", "isWhatsappAvailable()"],
+          notes: "social/contact have no consumers; kept as client placeholders."
+        },
+        {
+          id: "initiative",
+          path: "src/data/initiative.json",
+          name: "initiative.json",
+          layer: "data",
+          kind: "data",
+          purpose: "Global initiative copy: name, nav, hero, about, vision, mission, activities, future, join, and 404.",
+          imports: [],
+          importedBy: ["navbar", "hero", "about", "vision", "whatwedo", "future", "joinus", "footer", "notfound", "officedetail", "legalpage", "brandlogo", "test-data", "test-smoke"],
+          owns: ["name", "descriptor", "copyright", "tagline", "navigation[]", "hero", "about", "vision", "mission", "whatWeDo", "future", "join", "notFound"],
+          examples: ["top", "about", "vision", "what-we-do", "offices", "join"],
+          notes: "Single source for all initiative copy; 12 runtime consumers plus 2 test imports."
+        },
+        {
+          id: "goalsjson",
+          path: "src/data/goals.json",
+          name: "goals.json",
+          layer: "data",
+          kind: "data",
+          purpose: "Six goal objects: title, intro, and items[].",
+          imports: [],
+          importedBy: ["goals"],
+          owns: ["title", "intro", "items[6]"],
+          examples: ["reading-culture", "libraries", "cultural-movement", "volunteer-community", "knowledge-access", "tech-creative"],
+          notes: "Single source for Goals; proposed wording awaits official sign-off."
+        },
+        {
+          id: "officesjson",
+          path: "src/data/offices.json",
+          name: "offices.json",
+          layer: "data",
+          kind: "data",
+          purpose: "Ten offices with official details[] and confirmed leaders[].",
+          imports: [],
+          importedBy: ["offices", "officedetail", "test-data", "test-smoke"],
+          owns: ["title", "intro[]", "closing", "readMoreLabel", "detailLabels", "items[10]"],
+          examples: ["executive", "finance", "membership", "social", "tech-design", "media", "libraries", "social-media", "projects", "activities"],
+          notes: "The data contract test pins 10 offices and non-empty details[]."
+        },
+        {
+          id: "legaljson",
+          path: "src/data/legal.json",
+          name: "legal.json",
+          layer: "data",
+          kind: "data",
+          purpose: "Four legal pages with sections[] and paths.",
+          imports: [],
+          importedBy: ["app", "footer", "legalpage", "test-data", "test-smoke"],
+          owns: ["title", "backLabel", "pages[4]"],
+          examples: ["privacy", "terms", "ip", "legal"],
+          notes: "Paths mirror netlify.toml and _headers."
+        },
+        {
+          id: "contentstatus",
+          path: "src/data/contentStatus.js",
+          name: "contentStatus.js",
+          layer: "data",
+          kind: "data",
+          purpose: "Internal handoff manifest: which content is client-required, provisional, or provided.",
+          imports: [],
+          importedBy: [],
+          owns: ["contentStatus.*"],
+          examples: ["whatsappCommunityUrl: PROVIDED", "logo: PROVIDED", "domain: CLIENT_REQUIRED"],
+          notes: "Unreferenced on purpose; never reaches the production bundle."
+        },
+        {
+          id: "logo-jpeg",
+          path: "src/assets/logo/Logo.jpeg",
+          name: "Logo.jpeg",
+          layer: "data",
+          kind: "asset",
+          purpose: "Opaque 3:2 logo fallback.",
+          imports: [],
+          importedBy: ["site"],
+          notes: "Imported by site.js; Vite hashes it."
+        },
+        {
+          id: "logo-webp",
+          path: "src/assets/logo/Logo.webp",
+          name: "Logo.webp",
+          layer: "data",
+          kind: "asset",
+          purpose: "WebP logo, about 40% smaller.",
+          imports: [],
+          importedBy: ["site"],
+          notes: "Served first via <picture>."
+        },
+        {
+          id: "images-gitkeep",
+          path: "src/assets/images/.gitkeep",
+          name: ".gitkeep",
+          layer: "data",
+          kind: "asset",
+          purpose: "Empty placeholder for future images.",
+          imports: [],
+          importedBy: [],
+          notes: "Unused."
+        },
+        {
+          id: "test-data",
+          path: "tests/unit/data.test.js",
+          name: "data.test.js",
+          layer: "tooling",
+          kind: "test",
+          purpose: "Data-contract tests for offices, initiative, and legal JSON.",
+          imports: ["officesjson", "initiative", "legaljson"],
+          importedBy: [],
+          reads: ["10 offices", "unique ids", "details[] non-empty", "navigation ids", "legal path + label"],
+          notes: "Pins the 10-office and legal-path contracts."
+        },
+        {
+          id: "test-site",
+          path: "tests/unit/site.test.js",
+          name: "site.test.js",
+          layer: "tooling",
+          kind: "test",
+          purpose: "Unit tests for the WhatsApp availability helper.",
+          imports: ["site"],
+          importedBy: [],
+          reads: ["real URL → true", "empty → false", "sentinel → false", "whitespace → false"],
+          notes: "Small, pure, and fast; runs in the node environment."
+        },
+        {
+          id: "test-smoke",
+          path: "tests/e2e/smoke.spec.js",
+          name: "smoke.spec.js",
+          layer: "tooling",
+          kind: "test",
+          purpose: "Browser smoke suite: home, all office pages, all legal pages, 404, and mobile menu.",
+          imports: ["officesjson", "initiative", "legaljson"],
+          importedBy: [],
+          reads: ["home h1 + CTA + theme", "10 office pages", "4 legal pages", "404 page", "mobile menu open/join/close"],
+          notes: "Hardcodes the WhatsApp URL on purpose; changing site.js fails this test."
+        },
+        {
+          id: "test-perf",
+          path: "tests/perf/perf.spec.js",
+          name: "perf.spec.js",
+          layer: "tooling",
+          kind: "test",
+          purpose: "On-demand performance report against the production preview.",
+          imports: [],
+          importedBy: [],
+          reads: ["LCP", "FCP", "transfer size", "cache headers"],
+          notes: "Reports numbers; asserts nothing."
+        },
+        {
+          id: "vite",
+          path: "vite.config.js",
+          name: "vite.config.js",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Vite config: React + Tailwind v4 plugins.",
+          imports: [],
+          importedBy: [],
+          notes: "Consumed by npm run dev/build."
+        },
+        {
+          id: "vitest",
+          path: "vitest.config.js",
+          name: "vitest.config.js",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Vitest config: tests/unit only, node environment.",
+          imports: [],
+          importedBy: [],
+          notes: "No browser globals in unit tests."
+        },
+        {
+          id: "playwright",
+          path: "playwright.config.js",
+          name: "playwright.config.js",
+          layer: "tooling",
+          kind: "config",
+          purpose: "E2E config: builds + previews on 4173, Chromium.",
+          imports: [],
+          importedBy: [],
+          notes: "webServer runs npm run build && npm run preview."
+        },
+        {
+          id: "playwright-perf",
+          path: "playwright.perf.config.js",
+          name: "playwright.perf.config.js",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Perf-only config: tests/perf, no assertions.",
+          imports: [],
+          importedBy: [],
+          notes: "Separate from the CI e2e run."
+        },
+        {
+          id: "netlify",
+          path: "netlify.toml",
+          name: "netlify.toml",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Build/publish + SPA redirects; legal paths mirror legal.json.",
+          imports: [],
+          importedBy: [],
+          notes: "Catch-all serves index.html with a 404 status."
+        },
+        {
+          id: "headers",
+          path: "public/_headers",
+          name: "_headers",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Security + cache headers; the CSP sha256 pins the index.html boot script.",
+          imports: [],
+          importedBy: [],
+          notes: "KEEP IN SYNC with index.html."
+        },
+        {
+          id: "404html",
+          path: "public/404.html",
+          name: "404.html",
+          layer: "tooling",
+          kind: "deploy",
+          purpose: "JS-free static 404 fallback.",
+          imports: [],
+          importedBy: [],
+          notes: "Only used when the Netlify rewrite cannot apply."
+        },
+        {
+          id: "robots",
+          path: "public/robots.txt",
+          name: "robots.txt",
+          layer: "tooling",
+          kind: "deploy",
+          purpose: "Allow all; sitemap deferred until the domain exists.",
+          imports: [],
+          importedBy: [],
+          notes: "Temporary; revisit at launch."
+        },
+        {
+          id: "favicon",
+          path: "public/favicon.svg",
+          name: "favicon.svg",
+          layer: "tooling",
+          kind: "asset",
+          purpose: "SVG favicon referenced by index.html.",
+          imports: [],
+          importedBy: [],
+          notes: "Brand mark, not the full logo."
+        },
+        {
+          id: "ogimage",
+          path: "public/og-image.png",
+          name: "og-image.png",
+          layer: "tooling",
+          kind: "asset",
+          purpose: "1200×630 social preview referenced by index.html.",
+          imports: [],
+          importedBy: [],
+          notes: "Uses the same brand palette as the hero."
+        },
+        {
+          id: "ci",
+          path: ".github/workflows/quality.yml",
+          name: "quality.yml",
+          layer: "tooling",
+          kind: "config",
+          purpose: "GitHub Actions: npm ci → lint → build → test → Playwright e2e.",
+          imports: [],
+          importedBy: [],
+          notes: "contents: read only."
+        },
+        {
+          id: "packagejson",
+          path: "package.json",
+          name: "package.json",
+          layer: "tooling",
+          kind: "config",
+          purpose: "Scripts and dependencies.",
+          imports: [],
+          importedBy: [],
+          notes: "React 19, Router 7, Vite 8, Tailwind 4, Vitest 4, Playwright 1.62."
+        },
+        {
+          id: "master-md",
+          path: "design-system/omdurman-reads/MASTER.md",
+          name: "MASTER.md",
+          layer: "tooling",
+          kind: "docs",
+          purpose: "Design-system master notes.",
+          imports: [],
+          importedBy: [],
+          notes: "Docs only; not imported."
+        },
+        {
+          id: "tokens-json",
+          path: "design-system/omdurman-reads/tokens.json",
+          name: "tokens.json",
+          layer: "tooling",
+          kind: "docs",
+          purpose: "Dark design tokens.",
+          imports: [],
+          importedBy: [],
+          notes: "Docs only."
+        },
+        {
+          id: "tokens-light-json",
+          path: "design-system/omdurman-reads/tokens.light.json",
+          name: "tokens.light.json",
+          layer: "tooling",
+          kind: "docs",
+          purpose: "Light design tokens.",
+          imports: [],
+          importedBy: [],
+          notes: "Docs only."
+        },
+        {
+          id: "webconfig",
+          path: "deploy/web.config.example",
+          name: "web.config.example",
+          layer: "tooling",
+          kind: "deploy",
+          purpose: "IIS hosting sample.",
+          imports: [],
+          importedBy: [],
+          notes: "Not part of the build."
+        },
+        {
+          id: "readme",
+          path: "README.md",
+          name: "README.md",
+          layer: "tooling",
+          kind: "docs",
+          purpose: "Project guide: structure, data flow, deploy, and security posture.",
+          imports: [],
+          importedBy: [],
+          notes: "Documents the one-file content replacement workflow."
+        }
+      ],
+      routes: [
+        {
+          path: "/",
+          component: "App.jsx → LandingPage",
+          load: "eager",
+          renders: "Hero → About → Vision → Goals → WhatWeDo → Offices → Future → JoinUs",
+          data: ["initiative.json", "goals.json", "offices.json"],
+          notes: "Every section except Hero is wrapped in Reveal."
+        },
+        {
+          path: "/offices/:officeId",
+          component: "OfficeDetail.jsx",
+          load: "lazy",
+          renders: "Office copy + details[] + leaders[] + prev/next",
+          data: ["offices.json", "initiative.json"],
+          notes: "Unknown id renders an in-page not-found state, not a 404."
+        },
+        {
+          path: "/privacy · /terms · /ip · /legal",
+          component: "LegalPage.jsx",
+          load: "lazy",
+          renders: "One legal page from legal.json",
+          data: ["legal.json", "initiative.json"],
+          notes: "Routes are generated from legal.pages[].path."
+        },
+        {
+          path: "*",
+          component: "NotFound.jsx",
+          load: "eager",
+          renders: "404 copy + quick links to #offices / #join",
+          data: ["initiative.json"],
+          notes: "Netlify serves unknown paths with a 404 status + index.html."
+        }
+      ],
+      couplings: [
+        {
+          id: "nav-ids",
+          severity: "high",
+          title: "Nav ids must exist as DOM ids",
+          files: ["initiative", "navbar", "app", "hero", "about", "vision", "whatwedo", "offices", "joinus"],
+          detail: "initiative.navigation drives both the links and the scroll-spy. Renaming an id without renaming the section breaks the link and the active state. goals and future have ids but no nav entry."
+        },
+        {
+          id: "legal-paths",
+          severity: "high",
+          title: "Legal paths live in five places",
+          files: ["legaljson", "app", "footer", "netlify", "headers"],
+          detail: "legal.json → App routes → Footer links → netlify.toml 200 rules → _headers cache paths. Adding or renaming a legal page requires all five."
+        },
+        {
+          id: "theme-key",
+          severity: "high",
+          title: "Theme key lives in three places",
+          files: ["index-html", "headers", "usetheme"],
+          detail: "The boot script, the CSP sha256, and useTheme's THEME_KEY must agree. Editing the boot script without re-hashing blocks it and brings back the flash."
+        },
+        {
+          id: "whatsapp-e2e",
+          severity: "medium",
+          title: "E2E hardcodes the WhatsApp URL",
+          files: ["test-smoke", "site"],
+          detail: "smoke.spec.js mirrors siteConfig.whatsappCommunityUrl on purpose. Changing the URL without updating the test fails loudly."
+        },
+        {
+          id: "unguarded-arrays",
+          severity: "medium",
+          title: "OfficeDetail reads details/leaders unguarded",
+          files: ["officedetail", "officesjson", "test-data"],
+          detail: "The data test covers details[] but not leaders[]. A missing leaders array would throw at runtime."
+        },
+        {
+          id: "unused-on-purpose",
+          severity: "low",
+          title: "Unused on purpose",
+          files: ["site", "contentstatus", "images-gitkeep"],
+          detail: "siteConfig.social/contact, contentStatus.js, and assets/images/.gitkeep have no consumers. They are placeholders, not dead code to delete."
+        },
+        {
+          id: "comment-drift",
+          severity: "low",
+          title: "Comment drift",
+          files: ["brandlogo", "icons", "footer"],
+          detail: "BrandLogo says header and footer but only Navbar uses it. icons.jsx 'Used by' omits BackToTop. Footer has no logo since 2026-08-13."
+        },
+        {
+          id: "nav-gaps",
+          severity: "low",
+          title: "goals and future are not in the nav",
+          files: ["initiative", "goals", "future"],
+          detail: "Both sections have ids and appear in the narrative, but the nav and scroll-spy skip them. Intentional? Confirm before adding."
+        },
+        {
+          id: "lazy-boundary",
+          severity: "info",
+          title: "Lazy chunks sit inside a pathname-keyed boundary",
+          files: ["app", "officedetail", "legalpage", "errorboundary"],
+          detail: "A failed chunk or render error shows the Arabic fallback; navigation resets the boundary. Navbar and Footer stay outside it."
+        },
+        {
+          id: "local-state",
+          severity: "info",
+          title: "State is local only",
+          files: ["navbar", "whatwedo", "reveal", "backtotop", "usetheme"],
+          detail: "No context, store, or prop threading between landing sections. Each section imports its own JSON slice."
+        }
+      ]
+    } /* MAP_DATA_END */;
+  </script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[character]));
+
+      const byId = new Map(MAP_DATA.files.map((file) => [file.id, file]));
+      const layerOrder = ["entry", "shell", "content", "shared", "data", "tooling"];
+      const runtimeLayers = new Set(["entry", "shell", "content", "shared"]);
+      const dataSourceIds = ["initiative", "goalsjson", "officesjson", "legaljson", "site", "contentstatus"];
+      const dataSourceLabels = {
+        initiative: "initiative.json",
+        goalsjson: "goals.json",
+        officesjson: "offices.json",
+        legaljson: "legal.json",
+        site: "site.js",
+        contentstatus: "contentStatus.js"
+      };
+      const dataSources = dataSourceIds.map((id) => byId.get(id)).filter(Boolean);
+
+      const iconChevron = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>`;
+      const iconInfo = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4"/><path d="M8 4.8h.01"/></svg>`;
+      const iconArrow = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><path d="M3.5 8h9"/><path d="m9 4.5 3.5 3.5L9 11.5"/></svg>`;
+      const iconSearch = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>`;
+      const iconFolder = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-faint" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2l1.2 1.4h5.8A1.5 1.5 0 0 1 14 5.9v5.6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>`;
+
+      const state = {
+        tab: "tree",
+        query: "",
+        layers: new Set(),
+        dataSource: "all",
+        treeMode: "runtime",
+        openKeys: new Set([
+          "runtime:index-html",
+          "runtime:index-html>main",
+          "runtime:index-html>main>app",
+          "folders:src/components",
+          "folders:src/data",
+          "data:initiative",
+          "data:officesjson"
+        ]),
+        allKeys: new Set(),
+        selectedId: null
+      };
+
+      const isRuntimeCode = (file) => Boolean(file) && runtimeLayers.has(file.layer);
+      const isFiltering = () => Boolean(state.query.trim()) || state.layers.size > 0 || state.dataSource !== "all";
+      const layerInfo = (layer) => MAP_DATA.layers[layer] || { label: layer, color: "var(--muted)" };
+      const dot = (layer) => `<span class="layer-dot" style="--dot:${layerInfo(layer).color}" aria-hidden="true"></span>`;
+      const dash = () => `<span class="text-xs text-faint">—</span>`;
+
+      function readsSource(file, sourceId) {
+        return Boolean(file) && (file.id === sourceId || (file.imports || []).includes(sourceId));
+      }
+
+      function matches(file) {
+        if (!file) return false;
+        if (state.layers.size && !state.layers.has(file.layer)) return false;
+        if (state.dataSource !== "all" && !readsSource(file, state.dataSource)) return false;
+        const query = state.query.trim().toLowerCase();
+        if (!query) return true;
+        const haystack = [
+          file.path, file.name, file.purpose, file.kind, file.layer,
+          ...(file.imports || []), ...(file.importedBy || []),
+          ...(file.reads || []), ...(file.owns || []),
+          file.props, file.state, file.effects, file.a11y, file.notes
+        ].filter(Boolean).join(" ").toLowerCase();
+        return query.split(/\s+/).every((word) => haystack.includes(word));
+      }
+
+      function searchMatch(file) {
+        if (!file) return false;
+        const query = state.query.trim().toLowerCase();
+        if (!query) return true;
+        const haystack = [
+          file.path, file.name, file.purpose, file.kind,
+          ...(file.reads || []), file.notes
+        ].filter(Boolean).join(" ").toLowerCase();
+        return query.split(/\s+/).every((word) => haystack.includes(word));
+      }
+
+      function highlight(text, query = state.query) {
+        const safe = esc(text);
+        const trimmed = query.trim();
+        if (!trimmed) return safe;
+        const words = trimmed.split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        if (!words.length) return safe;
+        return safe.replace(new RegExp(`(${words.join("|")})`, "gi"), '<mark class="mark">$1</mark>');
+      }
+
+      function dataSourcesFor(file) {
+        const found = new Set();
+        for (const id of file.imports || []) {
+          if (dataSourceIds.includes(id)) found.add(id);
+        }
+        if (dataSourceIds.includes(file.id)) found.add(file.id);
+        return Array.from(found);
+      }
+
+      function chip(label, options = {}) {
+        const classes = `chip${options.small ? " chip-sm" : ""}${options.open ? " chip-button" : ""}`;
+        const inner = `${options.layer ? dot(options.layer) : ""}<span>${esc(label)}</span>`;
+        if (options.open) {
+          return `<button type="button" class="${classes}" data-open="${esc(options.open)}">${inner}</button>`;
+        }
+        return `<span class="${classes}">${inner}</span>`;
+      }
+
+      function importChips(file, limit = 2) {
+        const ids = (file.imports || []).filter((id) => byId.has(id));
+        if (!ids.length) return dash();
+        const shown = ids.slice(0, limit);
+        const rest = ids.length - shown.length;
+        return shown.map((id) => {
+          const child = byId.get(id);
+          return chip(child.name, { open: child.id, layer: child.layer, small: true });
+        }).join("") + (rest > 0 ? `<span class="chip chip-sm">+${rest}</span>` : "");
+      }
+
+      function dataChips(file, limit = 2) {
+        const ids = dataSourcesFor(file);
+        if (!ids.length) return dash();
+        const shown = ids.slice(0, limit);
+        const rest = ids.length - shown.length;
+        return shown.map((id) => chip(dataSourceLabels[id] || id, { open: id, layer: "data", small: true })).join("") + (rest > 0 ? `<span class="chip chip-sm">+${rest}</span>` : "");
+      }
+
+      function kindBadge(file) {
+        return file.kind === "component" ? "" : `<span class="chip chip-sm">${esc(file.kind)}</span>`;
+      }
+
+      function sharedBadge(file) {
+        return (file.importedBy || []).length > 1 ? `<span class="chip chip-sm">shared</span>` : "";
+      }
+
+      function lazyBadge(file) {
+        return file.load === "lazy" ? `<span class="chip chip-sm chip-accent">lazy</span>` : "";
+      }
+
+      function renderStats() {
+        const stats = [
+          { value: MAP_DATA.files.length, label: "files mapped" },
+          { value: MAP_DATA.files.filter((file) => file.path.startsWith("src/components/") && file.kind === "component").length, label: "components" },
+          { value: MAP_DATA.routes.length, label: "routes" },
+          { value: MAP_DATA.meta.offices, label: "offices" },
+          { value: MAP_DATA.couplings.length, label: "sync couplings" }
+        ];
+        $("#stats").innerHTML = stats.map((stat) => `<div class="stat"><p class="stat-value text-ink">${stat.value}</p><p class="stat-label">${stat.label}</p></div>`).join("");
+        $("#snapshot-line").innerHTML = `Snapshot <span class="text-muted">${esc(MAP_DATA.meta.generated)}</span> · HEAD <span class="font-mono text-muted">${esc(MAP_DATA.meta.head)}</span> · not a live scanner`;
+      }
+
+      function renderLayerChips() {
+        const chips = layerOrder.map((layer) => `<button type="button" class="filter-chip" data-layer="${layer}" aria-pressed="${state.layers.has(layer)}">${dot(layer)}${esc(layerInfo(layer).label)}</button>`).join("");
+        $("#layer-chips").innerHTML = `<button type="button" class="filter-chip" data-layer="all" aria-pressed="${state.layers.size === 0}">All</button>${chips}`;
+      }
+
+      function renderDataSourceSelect() {
+        const select = $("#data-source");
+        select.innerHTML = `<option value="all">All data sources</option>` + dataSources.map((source) => `<option value="${esc(source.id)}">${esc(source.name)}</option>`).join("");
+        select.value = state.dataSource;
+      }
+
+      function renderTreeLegend() {
+        $("#tree-legend").innerHTML = layerOrder.map((layer) => `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-faint">${dot(layer)}${esc(layerInfo(layer).label)}</span>`).join("") + `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-faint"><span class="chip chip-sm">shared</span>imported by 2+</span>`;
+      }
+
+      function filteredRoutes() {
+        const query = state.query.trim().toLowerCase();
+        if (!query) return MAP_DATA.routes;
+        return MAP_DATA.routes.filter((route) => [route.path, route.component, route.load, route.renders, route.notes, ...(route.data || [])].filter(Boolean).join(" ").toLowerCase().includes(query));
+      }
+
+      function filteredTests() {
+        return MAP_DATA.files.filter((file) => file.kind === "test" && searchMatch(file));
+      }
+
+      function filteredCouplings() {
+        const query = state.query.trim().toLowerCase();
+        return MAP_DATA.couplings.filter((coupling) => {
+          if (query) {
+            const haystack = [coupling.title, coupling.detail, ...(coupling.files || [])].join(" ").toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          if (state.layers.size) {
+            const layers = (coupling.files || []).map((id) => byId.get(id)?.layer).filter(Boolean);
+            if (!layers.some((layer) => state.layers.has(layer))) return false;
+          }
+          return true;
+        });
+      }
+
+      function sourceVisible(source) {
+        if (state.dataSource !== "all" && source.id !== state.dataSource) return false;
+        if (matches(source)) return true;
+        return (source.importedBy || []).some((id) => {
+          const file = byId.get(id);
+          return file && matches(file);
+        });
+      }
+
+      function treeCopy() {
+        if (state.treeMode === "folders") {
+          return {
+            title: "The folder tree",
+            subtitle: "Every mapped file grouped by the folder that owns it. 60 records, no duplicates."
+          };
+        }
+        if (state.treeMode === "data") {
+          return {
+            title: "The data reverse tree",
+            subtitle: "Each data source and the files that import it directly. Open a source to see its consumers."
+          };
+        }
+        return {
+          title: "The runtime tree",
+          subtitle: "index.html → main.jsx → App.jsx → shell, routes, sections, shared parts. Data files appear as chips on the rows that read them; shared code repeats and is marked."
+        };
+      }
+
+      function treeTotal() {
+        if (state.treeMode === "folders") return MAP_DATA.files.length;
+        if (state.treeMode === "data") return dataSources.length;
+        return MAP_DATA.files.filter(isRuntimeCode).length;
+      }
+
+      function treeShown() {
+        if (state.treeMode === "folders") return MAP_DATA.files.filter(matches).length;
+        if (state.treeMode === "data") return dataSources.filter(sourceVisible).length;
+        return MAP_DATA.files.filter((file) => isRuntimeCode(file) && matches(file)).length;
+      }
+
+      function tabCounts() {
+        return {
+          tree: treeShown(),
+          files: MAP_DATA.files.filter(matches).length,
+          data: dataSources.filter(sourceVisible).length,
+          routes: filteredRoutes().length + filteredTests().length,
+          couplings: filteredCouplings().length
+        };
+      }
+
+      function updateTabs() {
+        const counts = tabCounts();
+        $$(".tab").forEach((button) => {
+          const active = button.dataset.tab === state.tab;
+          button.setAttribute("aria-selected", String(active));
+          button.tabIndex = active ? 0 : -1;
+          const count = button.querySelector("[data-count]");
+          if (count) count.textContent = counts[button.dataset.tab] ?? "—";
+        });
+      }
+
+      function updateFilterUI() {
+        const search = $("#search");
+        if (document.activeElement !== search) search.value = state.query;
+        $$("#layer-chips [data-layer]").forEach((button) => {
+          const layer = button.dataset.layer;
+          button.setAttribute("aria-pressed", String(layer === "all" ? state.layers.size === 0 : state.layers.has(layer)));
+        });
+        $("#data-source").value = state.dataSource;
+        $("#reset").disabled = !isFiltering();
+        $("#filter-note").classList.toggle("hidden", !["routes", "couplings"].includes(state.tab));
+        $$("[data-expand], [data-collapse]").forEach((button) => { button.disabled = isFiltering(); });
+      }
+
+      const viewIds = { tree: "view-tree", files: "view-files", data: "view-data", routes: "view-routes", couplings: "view-couplings" };
+
+      function updateViews() {
+        for (const [tab, id] of Object.entries(viewIds)) {
+          const element = document.getElementById(id);
+          if (element) element.hidden = tab !== state.tab;
+        }
+      }
+
+      function updateCount() {
+        const counts = tabCounts();
+        const treeLabel = state.treeMode === "folders"
+          ? ["file", "files"]
+          : state.treeMode === "data"
+            ? ["data source", "data sources"]
+            : ["runtime code file", "runtime code files"];
+        const labels = {
+          tree: treeLabel,
+          files: ["file", "files"],
+          data: ["data source", "data sources"],
+          routes: ["route / test", "routes / tests"],
+          couplings: ["coupling", "couplings"]
+        };
+        const totals = {
+          tree: treeTotal(),
+          files: MAP_DATA.files.length,
+          data: dataSources.length,
+          routes: MAP_DATA.routes.length + MAP_DATA.files.filter((file) => file.kind === "test").length,
+          couplings: MAP_DATA.couplings.length
+        };
+        const shown = counts[state.tab] ?? 0;
+        const total = totals[state.tab] ?? 0;
+        const [singular, plural] = labels[state.tab] || ["item", "items"];
+        $("#result-count").textContent = `Showing ${shown} of ${total} ${shown === 1 ? singular : plural}`;
+      }
+
+      function emptyState(title, body, action = "") {
+        return `<div class="flex flex-col items-center justify-center gap-3 px-5 py-16 text-center">
+          <span class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-card text-faint">${iconSearch}</span>
+          <p class="text-sm font-extrabold text-ink">${esc(title)}</p>
+          <p class="max-w-md text-xs leading-6 text-muted">${esc(body)}</p>
+          ${action}
+        </div>`;
+      }
+
+      function showTreeEmpty(title, body, action) {
+        const root = $("#tree-root");
+        const empty = $("#tree-empty");
+        root.hidden = true;
+        root.innerHTML = "";
+        empty.hidden = false;
+        empty.innerHTML = emptyState(title, body, action);
+      }
+
+      function subtreeHasMatch(file, memo) {
+        if (!file) return false;
+        if (memo.has(file.id)) return memo.get(file.id);
+        memo.set(file.id, false);
+        const result = (file.imports || []).some((id) => {
+          const child = byId.get(id);
+          return isRuntimeCode(child) && (matches(child) || subtreeHasMatch(child, memo));
+        });
+        memo.set(file.id, result);
+        return result;
+      }
+
+      function renderTreeNode(file, key, depth, parentMatched, memo) {
+        if (!file || !isRuntimeCode(file)) return "";
+        const selfMatch = matches(file);
+        const show = parentMatched || selfMatch || subtreeHasMatch(file, memo);
+        if (!show) return "";
+        state.allKeys.add(key);
+        const childFiles = (file.imports || []).map((id) => byId.get(id)).filter(isRuntimeCode);
+        const visibleChildren = childFiles.filter((child) => parentMatched || selfMatch || matches(child) || subtreeHasMatch(child, memo));
+        const hasChildren = visibleChildren.length > 0;
+        const open = hasChildren && (isFiltering() ? true : state.openKeys.has(key));
+        const classes = `${isFiltering() && selfMatch ? "is-match" : ""}${isFiltering() && !selfMatch ? " is-ancestor" : ""}`.trim();
+        const data = dataChips(file, 2);
+        const badges = `${sharedBadge(file)}${lazyBadge(file)}${kindBadge(file)}${data !== dash() ? `<span class="hidden items-center gap-1 md:inline-flex">${data}</span>` : ""}`;
+        const row = `<span class="tree-chevron">${hasChildren ? iconChevron : ""}</span>${dot(file.layer)}<span class="tree-name">${highlight(file.name)}</span><span class="tree-path">${highlight(file.path)}</span><span class="tree-badges">${badges}</span><button type="button" class="tree-info" data-open="${file.id}" aria-label="Open details for ${esc(file.name)}" title="Details">${iconInfo}</button>`;
+        if (!hasChildren) {
+          return `<li><div class="tree-row leaf ${classes}">${row}</div></li>`;
+        }
+        const children = visibleChildren.map((child) => renderTreeNode(child, `${key}>${child.id}`, depth + 1, parentMatched || selfMatch, memo)).join("");
+        return `<li><details data-key="${esc(key)}" ${open ? "open" : ""}><summary class="tree-row ${classes}">${row}</summary><ul class="tree-children">${children}</ul></details></li>`;
+      }
+
+      function renderRuntimeTree() {
+        const rootFile = byId.get("index-html");
+        const memo = new Map();
+        if (!rootFile) {
+          showTreeEmpty("No root", "index.html is missing from the map.", "");
+          return;
+        }
+        const rootVisible = matches(rootFile) || subtreeHasMatch(rootFile, memo);
+        if (!rootVisible) {
+          if (state.layers.size === 1 && state.layers.has("data")) {
+            showTreeEmpty("Data files live in Data flow", "The runtime tree shows code only. Open Data flow for the six data sources and their consumers.", `<button type="button" class="btn btn-accent" data-goto="data">Open Data flow</button>`);
+          } else if (state.layers.size === 1 && state.layers.has("tooling")) {
+            showTreeEmpty("Tooling lives in Files", "Tests, configs, docs, and deploy files are not imported by the app. Open Files to see all 60 records.", `<button type="button" class="btn btn-accent" data-goto="files">Open Files</button>`);
+          } else {
+            showTreeEmpty("No runtime matches", "Try a shorter query, a different layer, or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          }
+          return;
+        }
+        const html = renderTreeNode(rootFile, "runtime:index-html", 0, false, memo);
+        $("#tree-root").innerHTML = `<ul class="tree-root">${html}</ul>`;
+      }
+
+      function renderFileLeaf(file, key) {
+        state.allKeys.add(key);
+        const classes = isFiltering() && matches(file) ? "is-match" : "";
+        return `<li><div class="tree-row leaf ${classes}"><span class="tree-chevron"></span>${dot(file.layer)}<span class="tree-name">${highlight(file.name)}</span><span class="tree-path">${highlight(file.path)}</span><span class="tree-badges">${sharedBadge(file)}${lazyBadge(file)}${kindBadge(file)}</span><button type="button" class="tree-info" data-open="${file.id}" aria-label="Open details for ${esc(file.name)}" title="Details">${iconInfo}</button></div></li>`;
+      }
+
+      function renderFolderTree() {
+        const groups = new Map();
+        const order = ["root", "src (root)", "src/components", "src/data", "src/config", "src/hooks", "src/assets", "tests/unit", "tests/e2e", "tests/perf", "public", "design-system", "deploy", ".github"];
+        const groupFor = (path) => {
+          const parts = path.split("/");
+          if (parts.length === 1) return "root";
+          if (parts[0] === "src" && parts.length === 2) return "src (root)";
+          if (parts[0] === "src") return `src/${parts[1]}`;
+          if (parts[0] === "tests") return `tests/${parts[1]}`;
+          return parts[0];
+        };
+        for (const file of MAP_DATA.files) {
+          const group = groupFor(file.path);
+          if (!groups.has(group)) groups.set(group, []);
+          groups.get(group).push(file);
+        }
+        const visible = order.filter((group) => (groups.get(group) || []).some(matches));
+        if (!visible.length) {
+          showTreeEmpty("No files match", "Try a shorter query or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          return;
+        }
+        const html = visible.map((group) => {
+          const files = (groups.get(group) || []).filter(matches).sort((a, b) => a.path.localeCompare(b.path));
+          const key = `folders:${group}`;
+          state.allKeys.add(key);
+          const open = isFiltering() ? true : state.openKeys.has(key);
+          return `<li><details data-key="${esc(key)}" ${open ? "open" : ""}>
+            <summary class="tree-row"><span class="tree-chevron">${iconChevron}</span>${iconFolder}<span class="tree-name">${esc(group === "root" ? "repo root" : group)}</span><span class="tree-path">${files.length} ${files.length === 1 ? "file" : "files"}</span><span class="tree-badges"></span></summary>
+            <ul class="tree-children">${files.map((file) => renderFileLeaf(file, `${key}>${file.id}`)).join("")}</ul>
+          </details></li>`;
+        }).join("");
+        $("#tree-root").innerHTML = `<ul class="tree-root">${html}</ul>`;
+      }
+
+      function renderDataReverseTree() {
+        const rows = dataSources.map((source) => {
+          const consumers = (source.importedBy || []).map((id) => byId.get(id)).filter((file) => file && matches(file));
+          const selfMatch = matches(source);
+          if (!selfMatch && !consumers.length) return "";
+          const key = `data:${source.id}`;
+          state.allKeys.add(key);
+          const open = isFiltering() ? true : state.openKeys.has(key);
+          const classes = isFiltering() && selfMatch ? "is-match" : "";
+          const empty = consumers.length
+            ? ""
+            : `<li><p class="px-3 py-2 text-xs text-faint">${source.id === "contentstatus" ? "Unreferenced by design." : state.layers.size ? "No consumers match the current layer filter." : "No direct consumers."}</p></li>`;
+          return `<li><details data-key="${esc(key)}" ${open ? "open" : ""}>
+            <summary class="tree-row ${classes}"><span class="tree-chevron">${iconChevron}</span>${dot(source.layer)}<span class="tree-name">${highlight(source.name)}</span><span class="tree-path">${highlight(source.path)}</span><span class="tree-badges"><span class="chip chip-sm">${consumers.length} consumer${consumers.length === 1 ? "" : "s"}</span></span><button type="button" class="tree-info" data-open="${source.id}" aria-label="Open details for ${esc(source.name)}" title="Details">${iconInfo}</button></summary>
+            <ul class="tree-children">${consumers.map((file) => renderFileLeaf(file, `${key}>${file.id}`)).join("")}${empty}</ul>
+          </details></li>`;
+        }).join("");
+        if (!rows) {
+          showTreeEmpty("No data matches", "Try a shorter query, a different data source, or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          return;
+        }
+        $("#tree-root").innerHTML = `<ul class="tree-root">${rows}</ul>`;
+      }
+
+      function renderTree() {
+        state.allKeys = new Set();
+        const copy = treeCopy();
+        $("#tree-title").textContent = copy.title;
+        $("#tree-subtitle").textContent = copy.subtitle;
+        const root = $("#tree-root");
+        const empty = $("#tree-empty");
+        root.innerHTML = "";
+        root.hidden = false;
+        empty.innerHTML = "";
+        empty.hidden = true;
+        if (state.treeMode === "runtime") renderRuntimeTree();
+        else if (state.treeMode === "folders") renderFolderTree();
+        else renderDataReverseTree();
+      }
+
+      function filesTable(files) {
+        return `<div class="overflow-x-auto"><table class="data-table min-w-[880px]">
+          <thead><tr><th>File</th><th>Layer</th><th>Purpose</th><th>Reads from</th><th>Read by</th><th>Data</th></tr></thead>
+          <tbody>${files.map((file) => `<tr data-row-open="${file.id}">
+            <td><button type="button" class="block w-full text-left" data-open="${file.id}"><span class="block text-[12px] font-bold text-ink">${highlight(file.name)}</span><span class="mt-0.5 block font-mono text-[10px] text-faint">${highlight(file.path)}</span></button><span class="mt-1 inline-flex">${kindBadge(file)}</span></td>
+            <td><span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-muted">${dot(file.layer)}${esc(layerInfo(file.layer).label)}</span></td>
+            <td class="w-[280px] max-w-[280px] text-[12px] leading-5 text-muted"><span class="line-clamp-2">${highlight(file.purpose)}</span></td>
+            <td><div class="flex max-w-[260px] flex-wrap gap-1">${importChips(file, 2)}</div></td>
+            <td><span class="chip">${(file.importedBy || []).length}</span></td>
+            <td><div class="flex max-w-[240px] flex-wrap gap-1">${dataChips(file, 2)}</div></td>
+          </tr>`).join("")}</tbody>
+        </table></div>`;
+      }
+
+      function fileCard(file) {
+        return `<article class="card p-4" data-row-open="${file.id}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">${dot(file.layer)}<h3 class="truncate text-sm font-extrabold text-ink">${highlight(file.name)}</h3><span class="shrink-0">${kindBadge(file)}</span></div>
+              <p class="mt-1 truncate font-mono text-[10px] text-faint">${highlight(file.path)}</p>
+            </div>
+            <button type="button" class="btn h-8 w-8 shrink-0 !p-0" data-open="${file.id}" aria-label="Open details for ${esc(file.name)}">${iconArrow}</button>
+          </div>
+          <p class="mt-3 line-clamp-2 text-xs leading-5 text-muted">${highlight(file.purpose)}</p>
+          <div class="mt-3 flex flex-wrap gap-1.5">${importChips(file, 3)}</div>
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+            <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-faint">Read by ${(file.importedBy || []).length}</span>
+            <span class="flex flex-wrap justify-end gap-1">${dataChips(file, 2)}</span>
+          </div>
+        </article>`;
+      }
+
+      function renderFiles() {
+        const files = MAP_DATA.files.filter(matches).sort((a, b) => layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer) || a.path.localeCompare(b.path));
+        $("#files-count").textContent = `${files.length} of ${MAP_DATA.files.length} files`;
+        const table = $("#files-table");
+        const cards = $("#files-cards");
+        const empty = $("#files-empty");
+        if (!files.length) {
+          table.hidden = true;
+          cards.hidden = true;
+          empty.hidden = false;
+          empty.innerHTML = emptyState("No files match", "Try a shorter query, a different layer, or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          return;
+        }
+        table.hidden = false;
+        cards.hidden = false;
+        empty.hidden = true;
+        table.innerHTML = filesTable(files);
+        cards.innerHTML = files.map(fileCard).join("");
+      }
+
+      function dataSourceCard(source) {
+        const consumers = (source.importedBy || []).map((id) => byId.get(id)).filter((file) => file && matches(file));
+        const consumerEmpty = source.id === "contentstatus"
+          ? "Unreferenced by design — internal handoff metadata only."
+          : state.layers.size
+            ? "No consumers match the current layer filter."
+            : "No direct consumers.";
+        const examples = source.examples || [];
+        return `<article class="panel overflow-hidden">
+          <div class="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <div class="border-b border-hairline p-5 lg:border-b-0 lg:border-r">
+              <div class="flex items-center justify-between gap-3">
+                <p class="eyebrow">Data source</p>
+                <button type="button" class="btn h-8 w-8 !p-0" data-open="${source.id}" aria-label="Open details for ${esc(source.name)}">${iconInfo}</button>
+              </div>
+              <h3 class="mt-2 text-lg font-extrabold text-ink">${highlight(source.name)}</h3>
+              <p class="mt-0.5 font-mono text-[10px] text-faint">${highlight(source.path)}</p>
+              <p class="mt-3 text-xs leading-6 text-muted">${esc(source.purpose)}</p>
+              <div class="mt-3 flex flex-wrap gap-1.5">${(source.owns || []).map((key) => `<span class="chip chip-sm">${esc(key)}</span>`).join("")}</div>
+              ${examples.length ? `<div class="mt-3"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-faint">Examples</p><div class="mt-1 flex flex-wrap gap-1">${examples.map((example) => `<span class="chip chip-sm">${esc(example)}</span>`).join("")}</div></div>` : ""}
+            </div>
+            <div class="p-5">
+              <div class="flex items-center justify-between">
+                <p class="eyebrow">Direct consumers</p>
+                <span class="chip">${consumers.length}</span>
+              </div>
+              ${consumers.length ? `<ul class="mt-3 grid gap-x-4 sm:grid-cols-2">${consumers.map((file) => `<li class="flex items-center gap-2 border-t border-hairline py-2">${dot(file.layer)}<button type="button" class="min-w-0 flex-1 text-left" data-open="${file.id}"><span class="block truncate text-[12px] font-bold text-ink">${highlight(file.name)}</span><span class="block truncate font-mono text-[10px] text-faint">${esc(file.path)}</span></button><span class="chip chip-sm">${esc(layerInfo(file.layer).label)}</span></li>`).join("")}</ul>` : `<p class="mt-3 rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-xs leading-6 text-faint">${esc(consumerEmpty)}</p>`}
+              <p class="mt-3 text-[10px] leading-5 text-faint">Direct imports only. Follow the runtime tree for transitive paths.</p>
+            </div>
+          </div>
+        </article>`;
+      }
+
+      function renderDataFlow() {
+        const sources = dataSources.filter(sourceVisible);
+        const root = $("#data-root");
+        const empty = $("#data-empty");
+        if (!sources.length) {
+          root.hidden = true;
+          empty.hidden = false;
+          empty.innerHTML = emptyState("No data matches", "Try a shorter query, another data source, or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          return;
+        }
+        root.hidden = false;
+        empty.hidden = true;
+        root.innerHTML = sources.map(dataSourceCard).join("");
+      }
+
+      function routeCard(route) {
+        return `<article class="card p-4">
+          <div class="flex items-center justify-between gap-3">
+            <code class="font-mono text-[13px] font-bold text-ink">${esc(route.path)}</code>
+            <span class="chip${route.load === "lazy" ? " chip-accent" : ""}">${esc(route.load)}</span>
+          </div>
+          <dl class="mt-3 grid gap-2 text-[11px]">
+            <div class="flex gap-2"><dt class="w-20 shrink-0 font-bold uppercase tracking-[0.1em] text-faint">Component</dt><dd class="text-muted">${esc(route.component)}</dd></div>
+            <div class="flex gap-2"><dt class="w-20 shrink-0 font-bold uppercase tracking-[0.1em] text-faint">Renders</dt><dd class="text-muted">${esc(route.renders)}</dd></div>
+            <div class="flex gap-2"><dt class="w-20 shrink-0 font-bold uppercase tracking-[0.1em] text-faint">Data</dt><dd class="flex flex-wrap gap-1">${(route.data || []).map((data) => `<span class="chip chip-sm">${esc(data)}</span>`).join("")}</dd></div>
+            <div class="flex gap-2"><dt class="w-20 shrink-0 font-bold uppercase tracking-[0.1em] text-faint">Note</dt><dd class="text-muted">${esc(route.notes)}</dd></div>
+          </dl>
+        </article>`;
+      }
+
+      function testCard(file) {
+        return `<article class="card p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">${dot(file.layer)}<h3 class="text-sm font-bold text-ink">${esc(file.name)}</h3></div>
+            <button type="button" class="btn h-8 w-8 !p-0" data-open="${file.id}" aria-label="Open details for ${esc(file.name)}">${iconInfo}</button>
+          </div>
+          <p class="mt-1 font-mono text-[10px] text-faint">${esc(file.path)}</p>
+          <p class="mt-3 text-xs leading-6 text-muted">${esc(file.purpose)}</p>
+          ${file.notes ? `<p class="mt-2 text-[11px] leading-5 text-faint">${esc(file.notes)}</p>` : ""}
+          <div class="mt-3 flex flex-wrap gap-1.5">${(file.reads || []).map((read) => `<span class="chip chip-sm">${esc(read)}</span>`).join("")}</div>
+        </article>`;
+      }
+
+      function renderRoutesAndTests() {
+        const routes = filteredRoutes();
+        const tests = filteredTests();
+        const routesRoot = $("#routes-root");
+        const routesEmpty = $("#routes-empty");
+        const testsRoot = $("#tests-root");
+        const testsEmpty = $("#tests-empty");
+        if (!routes.length) {
+          routesRoot.hidden = true;
+          routesEmpty.hidden = false;
+          routesEmpty.innerHTML = emptyState("No routes match", "Try a shorter query or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+        } else {
+          routesRoot.hidden = false;
+          routesEmpty.hidden = true;
+          routesRoot.innerHTML = routes.map(routeCard).join("");
+        }
+        if (!tests.length) {
+          testsRoot.hidden = true;
+          testsEmpty.hidden = false;
+          testsEmpty.innerHTML = emptyState("No tests match", "Try a shorter query or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+        } else {
+          testsRoot.hidden = false;
+          testsEmpty.hidden = true;
+          testsRoot.innerHTML = tests.map(testCard).join("");
+        }
+      }
+
+      function couplingCard(coupling) {
+        const files = (coupling.files || []).map((id) => byId.get(id)).filter(Boolean);
+        return `<article class="card p-5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="severity severity-${esc(coupling.severity)}">${esc(coupling.severity)}</span>
+            <h3 class="text-sm font-extrabold text-ink">${highlight(coupling.title)}</h3>
+          </div>
+          <p class="mt-2 text-xs leading-6 text-muted">${highlight(coupling.detail)}</p>
+          <div class="mt-3 flex flex-wrap gap-1.5">${files.map((file) => chip(file.name, { open: file.id, layer: file.layer, small: true })).join("")}</div>
+        </article>`;
+      }
+
+      function renderCouplings() {
+        const couplings = filteredCouplings();
+        const root = $("#couplings-root");
+        const empty = $("#couplings-empty");
+        if (!couplings.length) {
+          root.hidden = true;
+          empty.hidden = false;
+          empty.innerHTML = emptyState("No couplings match", "Try a shorter query, a different layer, or reset the filters.", `<button type="button" class="btn" data-reset>Reset filters</button>`);
+          return;
+        }
+        root.hidden = false;
+        empty.hidden = true;
+        root.innerHTML = couplings.map(couplingCard).join("");
+      }
+
+      function renderActiveView() {
+        if (state.tab === "tree") renderTree();
+        else if (state.tab === "files") renderFiles();
+        else if (state.tab === "data") renderDataFlow();
+        else if (state.tab === "routes") renderRoutesAndTests();
+        else renderCouplings();
+      }
+
+      function update() {
+        updateTabs();
+        updateFilterUI();
+        updateViews();
+        updateCount();
+        renderActiveView();
+      }
+
+      function detailField(label, content) {
+        return `<section><p class="eyebrow">${esc(label)}</p><div class="mt-2">${content}</div></section>`;
+      }
+
+      function fileDetail(file) {
+        const layer = layerInfo(file.layer);
+        const imports = (file.imports || []).map((id) => byId.get(id)).filter(Boolean);
+        const importedBy = (file.importedBy || []).map((id) => byId.get(id)).filter(Boolean);
+        const data = dataSourcesFor(file);
+        return `<div class="flex flex-wrap items-center gap-2">
+            <span class="chip">${dot(file.layer)}${esc(layer.label)}</span>
+            <span class="chip">${esc(file.kind)}</span>
+            ${importedBy.length > 1 ? `<span class="chip">shared</span>` : ""}
+            ${file.load === "lazy" ? `<span class="chip chip-accent">lazy</span>` : ""}
+          </div>
+          <h2 id="dialog-title" class="mt-3 text-2xl font-extrabold tracking-tight text-ink">${esc(file.name)}</h2>
+          <p class="mt-1 break-all font-mono text-[11px] text-faint">${esc(file.path)}</p>
+          <p class="mt-4 text-sm leading-7 text-muted">${esc(file.purpose)}</p>
+          <div class="mt-5 grid gap-5 sm:grid-cols-2">
+            ${detailField("Imports", imports.length ? `<div class="flex flex-wrap gap-1.5">${imports.map((child) => chip(child.name, { open: child.id, layer: child.layer, small: true })).join("")}</div>` : dash())}
+            ${detailField("Imported by", importedBy.length ? `<div class="flex flex-wrap gap-1.5">${importedBy.map((parent) => chip(parent.name, { open: parent.id, layer: parent.layer, small: true })).join("")}</div>` : dash())}
+            ${detailField("Reads", (file.reads || []).length ? `<ul class="space-y-1">${file.reads.map((read) => `<li class="font-mono text-[10px] leading-5 text-muted">${esc(read)}</li>`).join("")}</ul>` : dash())}
+            ${detailField("Owns", (file.owns || []).length ? `<div class="flex flex-wrap gap-1.5">${file.owns.map((key) => `<span class="chip chip-sm">${esc(key)}</span>`).join("")}</div>` : dash())}
+            ${detailField("Props", file.props ? `<p class="text-xs leading-6 text-muted">${esc(file.props)}</p>` : dash())}
+            ${detailField("State", file.state ? `<p class="text-xs leading-6 text-muted">${esc(file.state)}</p>` : dash())}
+            ${detailField("Effects", file.effects ? `<p class="text-xs leading-6 text-muted">${esc(file.effects)}</p>` : dash())}
+            ${detailField("Accessibility", file.a11y ? `<p class="text-xs leading-6 text-muted">${esc(file.a11y)}</p>` : dash())}
+          </div>
+          ${file.notes ? `<div class="mt-5 rounded-lg border border-hairline bg-panel p-3"><p class="eyebrow">Note</p><p class="mt-1 text-xs leading-6 text-muted">${esc(file.notes)}</p></div>` : ""}
+          ${data.length ? `<div class="mt-5"><p class="eyebrow">Data sources</p><div class="mt-2 flex flex-wrap gap-1.5">${data.map((id) => chip(dataSourceLabels[id] || id, { open: id, layer: "data", small: true })).join("")}</div></div>` : ""}
+          <div class="mt-6 flex flex-wrap gap-2 border-t border-hairline pt-4">
+            <button type="button" class="btn btn-accent" data-filter-file="${file.id}">Filter to this file</button>
+            <button type="button" class="btn" data-copy="${esc(file.path)}">Copy path</button>
+          </div>`;
+      }
+
+      function openFile(id) {
+        const file = byId.get(id);
+        if (!file) return;
+        state.selectedId = id;
+        $("#dialog-content").innerHTML = fileDetail(file);
+        const dialog = $("#file-dialog");
+        if (!dialog.open) dialog.showModal();
+        try { history.replaceState(null, "", `#file=${encodeURIComponent(id)}`); } catch (e) {}
+      }
+
+      function closeDialog() {
+        const dialog = $("#file-dialog");
+        if (dialog.open) dialog.close();
+      }
+
+      function openFromHash() {
+        const match = location.hash.match(/^#file=(.+)$/);
+        if (!match) return;
+        const id = decodeURIComponent(match[1]);
+        if (byId.has(id)) openFile(id);
+      }
+
+      let toastTimer = 0;
+
+      function toast(message) {
+        const element = $("#toast");
+        element.textContent = message;
+        element.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => element.classList.remove("is-visible"), 1800);
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Path copied");
+        } catch (error) {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          try {
+            document.execCommand("copy");
+            toast("Path copied");
+          } catch (fallbackError) {
+            toast("Copy failed");
+          }
+          area.remove();
+        }
+      }
+
+      function setTab(tab) {
+        if (!tab || tab === state.tab) return;
+        state.tab = tab;
+        update();
+        const button = $(`[data-tab="${tab}"]`);
+        if (button) button.focus();
+      }
+
+      function toggleLayer(layer) {
+        if (layer === "all") state.layers.clear();
+        else if (state.layers.has(layer)) state.layers.delete(layer);
+        else state.layers.add(layer);
+        update();
+      }
+
+      function resetFilters() {
+        state.query = "";
+        state.layers.clear();
+        state.dataSource = "all";
+        update();
+      }
+
+      function filterToFile(id) {
+        const file = byId.get(id);
+        if (!file) return;
+        state.query = file.path;
+        state.layers.clear();
+        state.dataSource = "all";
+        state.tab = "files";
+        closeDialog();
+        update();
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      }
+
+      const THEME_KEY = "omdurman-reads-theme";
+
+      function syncTheme() {
+        const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+        const button = $("#theme-toggle");
+        button.setAttribute("aria-pressed", String(theme === "light"));
+        button.setAttribute("aria-label", theme === "light" ? "Switch to dark theme" : "Switch to light theme");
+        $("#theme-icon-sun").classList.toggle("hidden", theme === "light");
+        $("#theme-icon-moon").classList.toggle("hidden", theme !== "light");
+      }
+
+      function toggleTheme() {
+        const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem(THEME_KEY, next); } catch (error) {}
+        syncTheme();
+      }
+
+      function bindEvents() {
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          const open = target.closest("[data-open]");
+          if (open) {
+            event.preventDefault();
+            event.stopPropagation();
+            openFile(open.dataset.open);
+            return;
+          }
+          const close = target.closest("[data-close-dialog]");
+          if (close) { event.preventDefault(); closeDialog(); return; }
+          const copy = target.closest("[data-copy]");
+          if (copy) { event.preventDefault(); copyText(copy.dataset.copy); return; }
+          const filterFile = target.closest("[data-filter-file]");
+          if (filterFile) { event.preventDefault(); filterToFile(filterFile.dataset.filterFile); return; }
+          const tab = target.closest("[data-tab]");
+          if (tab) { event.preventDefault(); setTab(tab.dataset.tab); return; }
+          const layer = target.closest("[data-layer]");
+          if (layer) { event.preventDefault(); toggleLayer(layer.dataset.layer); return; }
+          const mode = target.closest("[data-tree-mode]");
+          if (mode) {
+            event.preventDefault();
+            state.treeMode = mode.dataset.treeMode;
+            $$("[data-tree-mode]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.treeMode === state.treeMode)));
+            update();
+            return;
+          }
+          const expand = target.closest("[data-expand]");
+          if (expand) { event.preventDefault(); state.openKeys = new Set(state.allKeys); update(); return; }
+          const collapse = target.closest("[data-collapse]");
+          if (collapse) { event.preventDefault(); state.openKeys.clear(); update(); return; }
+          const reset = target.closest("[data-reset]");
+          if (reset) { event.preventDefault(); resetFilters(); return; }
+          const goto = target.closest("[data-goto]");
+          if (goto) { event.preventDefault(); setTab(goto.dataset.goto); return; }
+          const row = target.closest("[data-row-open]");
+          if (row) { openFile(row.dataset.rowOpen); return; }
+        });
+
+        $("#search").addEventListener("input", (event) => {
+          state.query = event.target.value;
+          update();
+        });
+
+        $("#data-source").addEventListener("change", (event) => {
+          state.dataSource = event.target.value;
+          update();
+        });
+
+        $("#theme-toggle").addEventListener("click", toggleTheme);
+
+        document.addEventListener("toggle", (event) => {
+          const details = event.target;
+          if (!(details instanceof HTMLDetailsElement) || !details.dataset.key) return;
+          if (details.open) state.openKeys.add(details.dataset.key);
+          else state.openKeys.delete(details.dataset.key);
+        }, true);
+
+        document.addEventListener("keydown", (event) => {
+          const active = document.activeElement;
+          const tag = active ? active.tagName : "";
+          const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+          if (event.key === "/" && !typing) {
+            event.preventDefault();
+            $("#search").focus();
+          }
+          if (event.key === "Escape" && active === $("#search")) {
+            if (state.query) {
+              state.query = "";
+              $("#search").value = "";
+              update();
+            } else {
+              $("#search").blur();
+            }
+          }
+        });
+
+        const tablist = $("[role='tablist']");
+        tablist.addEventListener("keydown", (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          const tabs = $$("[data-tab]");
+          const index = tabs.indexOf(document.activeElement);
+          if (index < 0) return;
+          event.preventDefault();
+          let next = index;
+          if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+          if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+          if (event.key === "Home") next = 0;
+          if (event.key === "End") next = tabs.length - 1;
+          tabs[next].focus();
+          setTab(tabs[next].dataset.tab);
+        });
+
+        const dialog = $("#file-dialog");
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) closeDialog();
+        });
+        dialog.addEventListener("close", () => {
+          state.selectedId = null;
+          if (location.hash.startsWith("#file=")) {
+            try { history.replaceState(null, "", location.href.split("#")[0]); } catch (error) {}
+          }
+        });
+
+        window.addEventListener("hashchange", openFromHash);
+      }
+
+      function init() {
+        renderStats();
+        renderLayerChips();
+        renderDataSourceSelect();
+        renderTreeLegend();
+        syncTheme();
+        update();
+        bindEvents();
+        openFromHash();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
