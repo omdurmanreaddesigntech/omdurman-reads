@@ -62,6 +62,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import initiative from '../data/initiative.json'
+import AuthButton from './AuthButton'
 import BrandLogo from './BrandLogo'
 import JoinButton from './JoinButton'
 import ThemeToggle from './ThemeToggle'
@@ -216,13 +217,13 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop navigation */}
-        <ul className="hidden items-center gap-5 lg:flex xl:gap-7">
+        <ul className="hidden items-center gap-4 lg:flex xl:gap-6">
           {navigation.map((item) => (
             <li key={item.id}>
               <Link
                 to={targetHref(item)}
                 aria-current={shownActiveId === item.id ? 'true' : undefined}
-                className={`rounded-card text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                className={`whitespace-nowrap rounded-card text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   shownActiveId === item.id ? 'text-primary' : 'text-muted-ink'
                 }`}
               >
@@ -232,13 +233,14 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* Desktop cluster: only the theme toggle remains (the desktop join
+        {/* Desktop cluster: Auth chip + theme toggle (the desktop join
          * CTA was removed per owner request 2026-08-15 - the join CTA is
-         * mobile-only now). The toggle sits inline-end on desktop; on
-         * mobile this whole cluster is hidden and the toggle lives at the
+         * mobile-only now). The cluster sits inline-end on desktop; on
+         * mobile this whole cluster is hidden and the controls live at the
          * bottom of the dropdown panel, so the bar keeps just the brand and
          * the hamburger. */}
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          <AuthButton compact />
           <ThemeToggle />
         </div>
 
@@ -331,7 +333,8 @@ export default function Navbar() {
            * nav items with minimal vertical space (no divider line - owner
            * request 2026-08-14). The panel itself is bg-background, so the
            * toggle's own hover/focus surfaces adapt to both themes. */}
-          <div className="flex items-center justify-center px-6 py-0.5">
+          <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-6 pb-3 pt-1">
+            <AuthButton fullWidth onAction={closeMenu} />
             <ThemeToggle />
           </div>
       </div>

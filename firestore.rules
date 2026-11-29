@@ -1,0 +1,281 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Omdurman Reads ("أمدرمان تقرأ")
+// ===============================================================
+//
+// Firebase Spark plan (no Cloud Functions). All authorization and
+// schema invariants are enforced directly in Cloud Firestore Rules.
+//
+// 1. Collection: challengeConfig
+//    Document ID: 'current' (singleton; all other docIds denied)
+//    Access: Public read; write (create/update) by single verified Book Editor only; delete denied.
+//    Fields (all required, no extraneous keys allowed):
+//      - activeRoundId: string (3..80 chars, non-blank) - Active round document ID under /rounds
+//      - roundNumber:   int (1..1000)                  - Sequential round number
+//      - bookTitle:     string (2..120 chars, non-blank) - Weekly book title
+//      - bookAuthor:    string (0..80 chars)           - Weekly book author (empty string allowed)
+//      - totalPages:    int (10..2000)                 - Total pages in the weekly book
+//      - updatedAt:     timestamp (== request.time)    - Server timestamp of last update
+//      - updatedByUid:  string (== request.auth.uid)   - UID of the editor who updated config
+//
+// 2. Collection: rounds/{roundId}/progress
+//    Document ID: {uid} (Firebase Auth UID of the reader)
+//    Access: Public read/list ONLY where hidden == false (Top-10 leaderboard);
+//            owner and Book Editor can inspect even when hidden == true.
+//            Owner can create/update ONLY on the active round while hidden == false.
+//            Book Editor can moderate (update ONLY hidden + updatedAt) on active or past rounds,
+//            and is the only actor allowed to delete entries (prevents moderation evasion).
+//    PII Rule: MUST NEVER contain email or any PII (strictly enforced by exact allowed keys).
+//    Fields (all required, no extraneous keys allowed):
+//      - displayName: string (2..60 chars, non-blank)  - Public reader display name / nickname
+//      - currentPage: int (0..challengeConfig.totalPages) - Current page reached
+//      - finished:    bool (== currentPage >= totalPages) - Derived completion flag
+//      - reflection:  string (0..240 chars)            - Optional short quote/reflection
+//      - hidden:      bool (false on reader create/update; toggled by editor moderation)
+//      - updatedAt:   timestamp (== request.time)      - Server timestamp of last update
+//
+// 3. Collection: userProfiles
+//    Document ID: {uid} (Firebase Auth UID of the user)
+//    Access: Strictly private PII (contains email). Readable ONLY by owner or Book Editor.
+//            Create/update/delete by owner only. NEVER publicly readable or readable by other users.
+//    Fields (all required, no extraneous keys allowed):
+//      - email:       string (3..254 chars, == request.auth.token.email) - Authenticated email
+//      - displayName: string (0..80 chars)             - User display name
+//      - createdAt:   timestamp (immutable; == request.time on create, unchanged on update)
+//      - lastSeenAt:  timestamp (== request.time)      - Server timestamp of last activity
+//
+// 4. All other paths (including /rounds/{roundId} parent docs and unknown collections):
+//    Explicitly denied by catch-all match /{document=**}.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isBookEditor() {
+      // Single authorized Book Editor Google account email (lowercase).
+      // Currently configured to the Owner's account; update this value when handing
+      // off editorial control to the Social Media Office Google account before redeploying.
+      let editorEmail = 'muazaldalil@gmail.com';
+      return isAuthenticated() &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == editorEmail.lower();
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasExactFields(data, fields) {
+      return hasRequiredFields(data, fields) && hasOnlyAllowedFields(data, fields);
+    }
+
+    function validNonBlankString(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen &&
+        value.trim().size() >= minLen;
+    }
+
+    function validStringMaxLength(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidChallengeConfig(data) {
+      let allowedKeys = [
+        'activeRoundId',
+        'roundNumber',
+        'bookTitle',
+        'bookAuthor',
+        'totalPages',
+        'updatedAt',
+        'updatedByUid'
+      ];
+      return hasExactFields(data, allowedKeys) &&
+        validNonBlankString(data.activeRoundId, 3, 80) &&
+        data.roundNumber is int &&
+        data.roundNumber >= 1 &&
+        data.roundNumber <= 1000 &&
+        validNonBlankString(data.bookTitle, 2, 120) &&
+        validStringMaxLength(data.bookAuthor, 80) &&
+        data.totalPages is int &&
+        data.totalPages >= 10 &&
+        data.totalPages <= 2000 &&
+        data.updatedByUid is string &&
+        data.updatedByUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidProgressData(data, totalPages) {
+      let allowedKeys = [
+        'displayName',
+        'currentPage',
+        'finished',
+        'reflection',
+        'hidden',
+        'updatedAt'
+      ];
+      return hasExactFields(data, allowedKeys) &&
+        validNonBlankString(data.displayName, 2, 60) &&
+        data.currentPage is int &&
+        data.currentPage >= 0 &&
+        data.currentPage <= totalPages &&
+        data.finished is bool &&
+        data.finished == (data.currentPage >= totalPages) &&
+        validStringMaxLength(data.reflection, 240) &&
+        data.hidden is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidProgressWithConfig(roundId, data, config) {
+      return ('activeRoundId' in config) &&
+        config.activeRoundId is string &&
+        config.activeRoundId == roundId &&
+        ('totalPages' in config) &&
+        config.totalPages is int &&
+        config.totalPages >= 10 &&
+        config.totalPages <= 2000 &&
+        isValidProgressData(data, config.totalPages);
+    }
+
+    function isValidProgressForActiveRound(roundId, data) {
+      return exists(/databases/$(database)/documents/challengeConfig/current) &&
+        isValidProgressWithConfig(
+          roundId,
+          data,
+          get(/databases/$(database)/documents/challengeConfig/current).data
+        );
+    }
+
+    function isValidProgressModeration(newData, oldData) {
+      let allowedKeys = [
+        'displayName',
+        'currentPage',
+        'finished',
+        'reflection',
+        'hidden',
+        'updatedAt'
+      ];
+      return hasExactFields(newData, allowedKeys) &&
+        newData.diff(oldData).affectedKeys().hasOnly(['hidden', 'updatedAt']) &&
+        newData.hidden is bool &&
+        newData.updatedAt is timestamp &&
+        newData.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data) {
+      let allowedKeys = ['email', 'displayName', 'createdAt', 'lastSeenAt'];
+      return hasExactFields(data, allowedKeys) &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.email == request.auth.token.email &&
+        validStringMaxLength(data.displayName, 80) &&
+        data.createdAt is timestamp &&
+        data.lastSeenAt is timestamp &&
+        data.lastSeenAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Active weekly book & round configuration (singleton document: 'current')
+    match /challengeConfig/{docId} {
+      allow read: if docId == 'current';
+      allow create: if docId == 'current' &&
+        isBookEditor() &&
+        isValidChallengeConfig(request.resource.data);
+      allow update: if docId == 'current' &&
+        isBookEditor() &&
+        isValidChallengeConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Public Top-10 round leaderboard entries (strictly ZERO PII)
+    match /rounds/{roundId}/progress/{uid} {
+      // Split get/list so nonexistent-doc probes yield clean DENY (via resource != null)
+      // while public `where('hidden', '==', false)` Top-10 queries match Firestore's
+      // static query analyzer directly. Checking isOwner/isBookEditor first allows
+      // owners and the editor to call getDoc() before an entry exists.
+      allow get: if isOwner(uid) ||
+        isBookEditor() ||
+        (resource != null && resource.data.hidden == false);
+
+      allow list: if isOwner(uid) ||
+        isBookEditor() ||
+        resource.data.hidden == false;
+
+      allow create: if isOwner(uid) &&
+        ('hidden' in request.resource.data) &&
+        request.resource.data.hidden == false &&
+        isValidProgressForActiveRound(roundId, request.resource.data);
+
+      allow update: if (
+          // Owner path: only on active round and only while not moderated/hidden
+          isOwner(uid) &&
+          ('hidden' in resource.data) &&
+          resource.data.hidden == false &&
+          ('hidden' in request.resource.data) &&
+          request.resource.data.hidden == false &&
+          isValidProgressForActiveRound(roundId, request.resource.data)
+        ) || (
+          // Editor moderation path: toggle hidden + server timestamp only (active or archived rounds)
+          isBookEditor() &&
+          isValidProgressModeration(request.resource.data, resource.data)
+        );
+
+      // Only the editor can delete entries (blocks moderated readers from deleting & recreating)
+      allow delete: if isBookEditor();
+    }
+
+    // Private reader profiles & analytics metadata (contains email — NEVER publicly readable)
+    match /userProfiles/{uid} {
+      allow read: if isOwner(uid) || isBookEditor();
+      allow create: if isOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        ('createdAt' in resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // Explicit Catch-All Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

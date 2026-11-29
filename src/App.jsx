@@ -45,6 +45,7 @@ import About from './components/About'
 import Vision from './components/Vision'
 import Goals from './components/Goals'
 import WhatWeDo from './components/WhatWeDo'
+import LandingLeaderboard from './components/LandingLeaderboard'
 import Offices from './components/Offices'
 import GalleryPreview from './components/GalleryPreview'
 import Future from './components/Future'
@@ -54,6 +55,7 @@ import Reveal from './components/Reveal'
 import BackToTop from './components/BackToTop'
 import NotFound from './components/NotFound'
 import ErrorBoundary from './components/ErrorBoundary'
+import { AuthProvider } from './context/AuthContext'
 import legal from './data/legal.json'
 
 // Detail pages are not needed for the landing page's first paint, so they
@@ -143,6 +145,9 @@ function LandingPage() {
         <About />
       </Reveal>
       <Reveal>
+        <LandingLeaderboard />
+      </Reveal>
+      <Reveal>
         <Vision />
       </Reveal>
       <Reveal>
@@ -169,38 +174,40 @@ function LandingPage() {
 
 export default function App() {
   return (
-    <div id="top">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-card focus:bg-primary focus:px-4 focus:py-2 focus:text-background"
-      >
-        تخطى إلى المحتوى الرئيسي
-      </a>
+    <AuthProvider>
+      <div id="top">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-card focus:bg-primary focus:px-4 focus:py-2 focus:text-background"
+        >
+          تخطى إلى المحتوى الرئيسي
+        </a>
 
-      <Navbar />
-      <ScrollManager />
+        <Navbar />
+        <ScrollManager />
 
-      <main id="main">
-        <PageErrorBoundary>
-          <Suspense fallback={<PageFallback />}>
-            <Routes>
-              <Route index element={<LandingPage />} />
-              <Route path="offices/:officeId" element={<OfficeDetail />} />
-              <Route path="challenge" element={<ChallengePage />} />
-              <Route path="gallery" element={<GalleryPage />} />
-              {/* Legal/footer pages: paths come from legal.json so adding a
-               * page (or changing its slug) touches data, not routing. */}
-              {legal.pages.map((page) => (
-                <Route key={page.id} path={page.path} element={<LegalPage pageId={page.id} />} />
-              ))}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </PageErrorBoundary>
-      </main>
+        <main id="main">
+          <PageErrorBoundary>
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route index element={<LandingPage />} />
+                <Route path="offices/:officeId" element={<OfficeDetail />} />
+                <Route path="challenge" element={<ChallengePage />} />
+                <Route path="gallery" element={<GalleryPage />} />
+                {/* Legal/footer pages: paths come from legal.json so adding a
+                 * page (or changing its slug) touches data, not routing. */}
+                {legal.pages.map((page) => (
+                  <Route key={page.id} path={page.path} element={<LegalPage pageId={page.id} />} />
+                ))}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </PageErrorBoundary>
+        </main>
 
-      <Footer />
-      <BackToTop />
-    </div>
+        <Footer />
+        <BackToTop />
+      </div>
+    </AuthProvider>
   )
 }

@@ -17,6 +17,12 @@
 
 export const READING_PACE_STORAGE_KEY = 'omdurman-reads-personal-pace'
 const MS_PER_DAY = 24 * 60 * 60 * 1000
+const CATEGORY_SLOTS = [
+  { id: 'quarter-1', targetPercent: 25 },
+  { id: 'quarter-2', targetPercent: 50 },
+  { id: 'quarter-3', targetPercent: 75 },
+  { id: 'quarter-4', targetPercent: 100 },
+]
 
 /**
  * Computes progress percentage and daily reading pace until Friday.
@@ -65,6 +71,60 @@ export function calculateReadingPace({
     pagesPerDay,
     isComplete: safeTotalPages > 0 && remainingPages === 0,
   }
+}
+
+/**
+ * Divides a book's total pages into 4 contiguous reading categories (quarters)
+ * and marks each category's completion status against `currentPage`.
+ *
+ * @param {number} [totalPages=0]
+ * @param {number} [currentPage=0]
+ * @returns {Array<{
+ *   id: string,
+ *   index: number,
+ *   targetPercent: number,
+ *   startPage: number,
+ *   endPage: number,
+ *   pageCount: number,
+ *   status: 'completed' | 'current' | 'upcoming',
+ * }>}
+ */
+export function buildPageCategories(totalPages = 0, currentPage = 0) {
+  const safeTotal = Number.isFinite(totalPages) && totalPages > 0 ? Math.floor(totalPages) : 0
+  if (safeTotal === 0) return []
+
+  const rawCurrent = Number.isFinite(currentPage) && currentPage > 0 ? Math.floor(currentPage) : 0
+  const safeCurrent = Math.min(rawCurrent, safeTotal)
+
+  let prevEnd = 0
+  return CATEGORY_SLOTS.map((slot, index) => {
+    const rawEnd = Math.round((safeTotal * (index + 1)) / CATEGORY_SLOTS.length)
+    const endPage =
+      index === CATEGORY_SLOTS.length - 1
+        ? safeTotal
+        : Math.max(prevEnd, Math.min(safeTotal, rawEnd))
+    const hasPages = prevEnd < endPage
+    const startPage = hasPages ? prevEnd + 1 : endPage
+    const pageCount = hasPages ? endPage - startPage + 1 : 0
+    prevEnd = endPage
+
+    let status = 'upcoming'
+    if (hasPages && safeCurrent >= endPage) {
+      status = 'completed'
+    } else if (hasPages && safeCurrent > 0 && safeCurrent >= startPage && safeCurrent < endPage) {
+      status = 'current'
+    }
+
+    return {
+      id: slot.id,
+      index,
+      targetPercent: slot.targetPercent,
+      startPage,
+      endPage,
+      pageCount,
+      status,
+    }
+  })
 }
 
 /**

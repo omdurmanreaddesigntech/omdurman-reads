@@ -64,15 +64,29 @@ test('unknown routes render the not-found page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(initiative.notFound.title)
 })
 
-test('reading challenge page renders heading, friday window, and theme toggle', async ({ page }) => {
+test('reading challenge page renders personal plan, 4 page categories, friday window, and theme toggle', async ({ page }) => {
   await page.goto('/challenge')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(challenge.title)
+  await expect(page.getByText(challenge.paceCalculator.heading)).toBeVisible()
+  await expect(page.getByText(challenge.paceCalculator.categoriesHeading)).toBeVisible()
   await expect(page.getByText(challenge.fridayWindow.heading)).toBeVisible()
 
   const theme = page.getByRole('button', { name: /التبديل إلى الوضع/ })
   const before = await page.locator('html').getAttribute('data-theme')
   await theme.click()
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', before)
+})
+
+test('landing top-10 leaderboard section renders and links to /challenge', async ({ page }) => {
+  await page.goto('/')
+  const leaderboard = page.locator('#leaderboard')
+  await expect(leaderboard.getByRole('heading', { level: 2 })).toHaveText(
+    challenge.landingLeaderboard.heading,
+  )
+  const cta = leaderboard.getByRole('link', { name: challenge.landingLeaderboard.ctaLabel })
+  await expect(cta).toBeVisible()
+  await cta.click()
+  await expect(page).toHaveURL(/\/challenge$/)
 })
 
 test('gallery preview links to dedicated gallery page', async ({ page }) => {

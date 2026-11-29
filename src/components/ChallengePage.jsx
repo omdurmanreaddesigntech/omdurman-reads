@@ -3,25 +3,37 @@
  *
  * Purpose:
  * Dedicated Reading Challenge Arena (`/challenge`) using Direction A
- * ("Split-Flap Arena"): side-by-side Weekly Book Spotlight + Split-Flap Friday
- * Countdown & Check-In, interactive Personal Reading Pace Ring, Unlockable
- * Badges Shelf, Top-3 Raised Podium, and the 3-tab Leaderboard.
+ * ("Split-Flap Arena"): optional Book Editor panel (authorized editor email
+ * only), Personal Reading Pace Ring first, then the Weekly Book Spotlight +
+ * Split-Flap Friday Countdown & Check-In, Top-3 Raised Podium + 3-Tab
+ * Leaderboard (live Firestore or static Markdown fallback), Unlockable Badges
+ * Shelf, and Scoring Rules.
  *
  * Why it exists:
- * Makes the initiative's flagship weekly habit genuinely interactive and worth
- * revisiting every week — even before Week 1's official results are published
- * — while remaining 100% frontend-only with zero invented readers or books.
+ * Makes the initiative's flagship weekly reading habit interactive and live
+ * for signed-in Google readers while keeping anonymous guest browsing and
+ * localStorage planning available without forcing an account.
  *
  * Used by:
  * App.jsx (lazy route "/challenge")
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import challengeCopy from '../data/challenge.json'
 import initiative from '../data/initiative.json'
 import usePageMeta from '../hooks/usePageMeta'
 import { getChallengeData } from '../lib/challengeContent'
-import FridayCheckInCard from './FridayCheckInCard'
+import { FORCE_LEADERBOARD_PREVIEW, PREVIEW_CHALLENGE_ROUND } from '../lib/challengePreview'
+import {
+  normalizeProgressRecord,
+  sortLiveLeaderboard,
+  subscribeActiveBookConfig,
+  subscribeTopReaders,
+} from '../lib/challengeStore'
+import { isFirebaseConfigured } from '../lib/firebase'
+import { getFridayWindowState } from '../lib/fridayWindow'
+import BookEditorPanel from './BookEditorPanel'
+import FridayCheckInCard, { FORCE_FRIDAY_PREVIEW } from './FridayCheckInCard'
 import Icon from './icons'
 import JoinButton from './JoinButton'
 import LeaderboardPodium from './LeaderboardPodium'
@@ -30,16 +42,21 @@ import ReadingPaceCard from './ReadingPaceCard'
 import SpotlightCard from './SpotlightCard'
 
 const challengeData = getChallengeData()
+const MAX_CHALLENGE_LEADERBOARD = 50
 
-function WeeklyBookCard({ round, labels }) {
+function WeeklyBookCard({ round, labels, compact = false }) {
   const finishedCount = round.entries.filter((entry) => entry.status === 'finished').length
 
   return (
     <SpotlightCard
       as="article"
-      className="flex h-full flex-col justify-between rounded-card bg-panel-deep p-6 text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15 md:p-8"
+      className={`rounded-card bg-panel-deep p-6 text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15 md:p-8 ${
+        compact
+          ? 'flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between'
+          : 'flex h-full flex-col justify-between'
+      }`}
     >
-      <div>
+      <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-on-panel-deep/80">
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-on-panel-deep/10 px-3 py-1">
             <Icon name="book" className="h-4 w-4" />
@@ -47,13 +64,14 @@ function WeeklyBookCard({ round, labels }) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Icon name="calendar" className="h-4 w-4" />
-            {labels.roundLabel} {round.roundNumber} · {round.fridayDate}
+            {labels.roundLabel} {round.roundNumber}
+            {round.fridayDate ? ` · ${round.fridayDate}` : ''}
           </span>
         </div>
 
-        <h2 className="mt-5 text-h2 font-bold text-on-panel-deep">{round.book.title}</h2>
+        <h2 className="mt-4 text-h2 font-bold text-on-panel-deep">{round.book.title}</h2>
 
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-on-panel-deep/85">
+        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-on-panel-deep/85">
           {round.book.author && (
             <div className="flex items-center gap-1.5">
               <dt className="text-on-panel-deep/70">{labels.authorLabel}:</dt>
@@ -69,7 +87,7 @@ function WeeklyBookCard({ round, labels }) {
         </dl>
 
         {round.summary.length > 0 && (
-          <div className="mt-5 space-y-2 text-base text-on-panel-deep/90">
+          <div className="mt-4 max-w-3xl space-y-2 text-base text-on-panel-deep/90">
             {round.summary.map((paragraph) => (
               <p key={paragraph.slice(0, 24)}>{paragraph}</p>
             ))}
@@ -78,7 +96,13 @@ function WeeklyBookCard({ round, labels }) {
       </div>
 
       {round.entries.length > 0 && (
-        <div className="mt-6 flex flex-wrap gap-3 border-t border-on-panel-deep/15 pt-4 text-xs font-bold text-on-panel-deep/85">
+        <div
+          className={`flex shrink-0 flex-wrap gap-3 text-xs font-bold text-on-panel-deep/85 ${
+            compact
+              ? 'border-t border-on-panel-deep/15 pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0'
+              : 'mt-6 border-t border-on-panel-deep/15 pt-4'
+          }`}
+        >
           <span>
             {round.entries.length} {labels.tableHeaders.participant}
           </span>
@@ -92,34 +116,32 @@ function WeeklyBookCard({ round, labels }) {
   )
 }
 
-function PreLaunchArenaCard({ season, labels }) {
+function PreLaunchArenaCard({ labels, compact = false }) {
   return (
     <SpotlightCard
       as="article"
-      className="flex h-full flex-col justify-between rounded-card bg-panel-deep p-6 text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15 md:p-8"
+      className={`rounded-card bg-panel-deep p-6 text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15 md:p-8 ${
+        compact
+          ? 'flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between'
+          : 'flex h-full flex-col justify-between'
+      }`}
     >
-      <div>
-        <span className="inline-flex items-center gap-2 rounded-pill bg-on-panel-deep/10 px-3.5 py-1 text-xs font-bold text-on-panel-deep">
-          <Icon name="trophy" className="h-4 w-4" />
-          {season.title}
-        </span>
-        <h2 className="mt-5 text-h2 font-bold text-on-panel-deep">{labels.emptyState.title}</h2>
+      <div className="max-w-2xl">
+        <h2 className="text-h2 font-bold text-on-panel-deep">{labels.emptyState.title}</h2>
         <p className="mt-3 text-base leading-relaxed text-on-panel-deep/85">
           {labels.emptyState.body}
         </p>
       </div>
 
-      <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div
+        className={`flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap ${
+          compact ? '' : 'mt-6'
+        }`}
+      >
         <JoinButton
           label={labels.emptyState.ctaLabel}
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-pill bg-on-panel-deep px-7 text-sm font-bold text-panel-deep transition-opacity duration-200 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-panel-deep sm:w-auto"
         />
-        <Link
-          to="/"
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-pill border border-on-panel-deep/30 px-7 text-sm font-bold text-on-panel-deep transition-colors hover:bg-on-panel-deep/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-panel-deep sm:w-auto"
-        >
-          {labels.emptyState.homeLabel}
-        </Link>
       </div>
     </SpotlightCard>
   )
@@ -158,9 +180,85 @@ function BadgesShelf({ shelf }) {
 export default function ChallengePage() {
   usePageMeta(`${challengeCopy.title} - ${initiative.name}`, challengeCopy.description)
 
-  const { season, activeRound, pastRounds, seasonLeaderboard } = challengeData
+  const { season, activeRound: staticActiveRound, pastRounds, seasonLeaderboard } = challengeData
+  const configured = isFirebaseConfigured()
+  const [liveBookConfig, setLiveBookConfig] = useState(null)
+  const [liveRows, setLiveRows] = useState([])
+  const [windowState, setWindowState] = useState(() => getFridayWindowState())
   const [activeTab, setActiveTab] = useState('round')
   const [selectedArchiveId, setSelectedArchiveId] = useState(pastRounds[0]?.id ?? null)
+
+  useEffect(() => {
+    if (FORCE_FRIDAY_PREVIEW) return undefined
+    const timer = window.setInterval(() => {
+      setWindowState(getFridayWindowState())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!configured) return undefined
+    return subscribeActiveBookConfig((config) => setLiveBookConfig(config))
+  }, [configured])
+
+  const liveRoundId = liveBookConfig?.activeRoundId ?? ''
+
+  useEffect(() => {
+    if (!configured || !liveRoundId) return undefined
+    return subscribeTopReaders(liveRoundId, MAX_CHALLENGE_LEADERBOARD, (rows) => setLiveRows(rows))
+  }, [configured, liveRoundId])
+
+  const liveTotalPages = liveBookConfig?.totalPages ?? 0
+  const liveEntries =
+    liveRoundId && liveTotalPages > 0
+      ? sortLiveLeaderboard(
+          liveRows.map((row) => ({
+            id: row.id,
+            ...normalizeProgressRecord(row, liveTotalPages),
+          })),
+        ).map((entry) => ({
+          rank: entry.rank,
+          name: entry.displayName,
+          currentPage: entry.currentPage,
+          progressPercent: entry.progressPercent,
+          status: entry.finished ? 'finished' : 'reading',
+          points: entry.finished ? 100 : entry.progressPercent,
+          streak: 1,
+          badges: entry.finished ? [challengeCopy.landingLeaderboard.finishedBadge] : [],
+        }))
+      : []
+
+  const effectiveActiveRound =
+    liveBookConfig?.bookTitle && liveTotalPages > 0
+      ? {
+          id: liveRoundId,
+          roundNumber: liveBookConfig.roundNumber ?? 1,
+          fridayDate: '',
+          book: {
+            title: liveBookConfig.bookTitle,
+            author: liveBookConfig.bookAuthor ?? '',
+            totalPages: liveTotalPages,
+          },
+          summary: [],
+          entries: liveEntries,
+        }
+      : staticActiveRound ?? (FORCE_LEADERBOARD_PREVIEW ? PREVIEW_CHALLENGE_ROUND : null)
+
+  const effectiveSeasonLeaderboard =
+    seasonLeaderboard.length > 0
+      ? seasonLeaderboard
+      : (effectiveActiveRound?.entries ?? []).map((entry) => ({
+          rank: entry.rank,
+          name: entry.name,
+          totalPoints: entry.points,
+          booksFinished: entry.status === 'finished' ? 1 : 0,
+          roundsParticipated: 1,
+          currentStreak: entry.streak,
+          badges: entry.badges,
+        }))
+
+  const isCheckInExpanded =
+    FORCE_FRIDAY_PREVIEW || (windowState.isOpen && Boolean(effectiveActiveRound))
 
   const selectedPastRound =
     pastRounds.find((round) => round.id === selectedArchiveId) ?? pastRounds[0] ?? null
@@ -184,35 +282,64 @@ export default function ChallengePage() {
 
         {/* Page header */}
         <header className="mx-auto mt-8 max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-pill border border-border-soft bg-card px-4 py-1.5 text-xs font-bold text-primary shadow-card">
-            <Icon name="trophy" className="h-4 w-4" />
-            {season.title}
-          </span>
-          <h1 className="mt-4 text-h2 font-bold text-heading">{challengeCopy.title}</h1>
+          <h1 className="text-h2 font-bold text-heading">{challengeCopy.title}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-lead text-muted-ink">{season.description}</p>
         </header>
 
         {/* Direction A: Split-Flap Arena */}
         <div className="mx-auto mt-10 max-w-6xl space-y-10">
-          {/* Row 1: Side-by-side Weekly Book Spotlight + Mechanical Split-Flap Friday Window */}
-          <div className="grid items-stretch gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              {activeRound ? (
-                <WeeklyBookCard round={activeRound} labels={challengeCopy} />
-              ) : (
-                <PreLaunchArenaCard season={season} labels={challengeCopy} />
-              )}
-            </div>
-            <div className="lg:col-span-5">
-              <FridayCheckInCard activeRound={activeRound} labels={challengeCopy} />
-            </div>
-          </div>
+          {/* Authorized Book Editor Panel (renders exclusively for the single verified editor email) */}
+          <BookEditorPanel bookConfig={liveBookConfig} />
 
-          {/* Row 2: Interactive Personal Reading Pace Ring (works on Day 1 & with active rounds) */}
-          <ReadingPaceCard activeRound={activeRound} labels={challengeCopy} />
+          {/* Row 1: Interactive Personal Reading Pace Ring (plan first, before the weekly cards) */}
+          <ReadingPaceCard
+            activeRound={effectiveActiveRound}
+            labels={challengeCopy}
+            windowState={windowState}
+            liveRoundId={liveRoundId}
+          />
 
-          {/* Row 3: 3-Tab Leaderboard + Top-3 Raised Podium (when activeRound exists) */}
-          {activeRound && (
+          {/* Row 2: Friday Window shows first on mobile; desktop keeps Banner/Book first and adapts when Check-In opens */}
+          {isCheckInExpanded ? (
+            <div className="flex flex-col gap-6">
+              <div className="order-2 lg:order-1">
+                {effectiveActiveRound ? (
+                  <WeeklyBookCard round={effectiveActiveRound} labels={challengeCopy} compact />
+                ) : (
+                  <PreLaunchArenaCard labels={challengeCopy} compact />
+                )}
+              </div>
+              <div className="order-1 lg:order-2">
+                <FridayCheckInCard
+                  activeRound={effectiveActiveRound}
+                  labels={challengeCopy}
+                  windowState={windowState}
+                  liveRoundId={liveRoundId}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-12">
+              <div className="order-2 lg:order-1 lg:col-span-7">
+                {effectiveActiveRound ? (
+                  <WeeklyBookCard round={effectiveActiveRound} labels={challengeCopy} />
+                ) : (
+                  <PreLaunchArenaCard labels={challengeCopy} />
+                )}
+              </div>
+              <div className="order-1 lg:order-2 lg:col-span-5">
+                <FridayCheckInCard
+                  activeRound={effectiveActiveRound}
+                  labels={challengeCopy}
+                  windowState={windowState}
+                  liveRoundId={liveRoundId}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Row 3: 3-Tab Leaderboard + Top-3 Raised Podium (when an active round exists) */}
+          {effectiveActiveRound && (
             <div>
               <div
                 role="tablist"
@@ -252,13 +379,13 @@ export default function ChallengePage() {
                   <>
                     <LeaderboardPodium
                       mode="round"
-                      entries={activeRound.entries}
+                      entries={effectiveActiveRound.entries}
                       labels={challengeCopy}
                     />
                     <LeaderboardTable
                       mode="round"
-                      entries={activeRound.entries}
-                      totalPages={activeRound.book.totalPages}
+                      entries={effectiveActiveRound.entries}
+                      totalPages={effectiveActiveRound.book.totalPages}
                       labels={challengeCopy}
                     />
                   </>
@@ -268,12 +395,12 @@ export default function ChallengePage() {
                   <>
                     <LeaderboardPodium
                       mode="season"
-                      entries={seasonLeaderboard}
+                      entries={effectiveSeasonLeaderboard}
                       labels={challengeCopy}
                     />
                     <LeaderboardTable
                       mode="season"
-                      entries={seasonLeaderboard}
+                      entries={effectiveSeasonLeaderboard}
                       labels={challengeCopy}
                     />
                   </>
@@ -312,7 +439,7 @@ export default function ChallengePage() {
 
                         {selectedPastRound && (
                           <div className="space-y-5">
-                            <WeeklyBookCard round={selectedPastRound} labels={challengeCopy} />
+                            <WeeklyBookCard round={selectedPastRound} labels={challengeCopy} compact />
                             <LeaderboardTable
                               mode="round"
                               entries={selectedPastRound.entries}

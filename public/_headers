@@ -1,18 +1,25 @@
 # Security + caching headers (Netlify copies public/_headers into dist/).
-# CSP covers a static Vite SPA: no remote resources. The one allowed inline
-# script is the theme boot script in index.html - its sha256 hash is pinned
-# here. KEEP IN SYNC: editing the boot script (index.html) breaks this hash
-# and vice versa (see the comment in index.html). The hash pins the SCRIPT,
-# not the CSP string, so tightening directives here never changes it.
+# CSP covers the static Vite SPA plus the optional Firebase Reading Challenge.
+# The one allowed inline script is the theme boot script in index.html - its
+# sha256 hash is pinned here. KEEP IN SYNC: editing the boot script (index.html)
+# breaks this hash and vice versa (see the comment in index.html). The hash
+# pins the SCRIPT, not the CSP string, so tightening directives here never
+# changes it.
 # The site-name JSON-LD block is inert data, not executed, so it is allowed.
 #
-# Trusted Types (`require-trusted-types-for 'script'`) is safe here: the app
-# has zero DOM string sinks (no innerHTML/eval/dangerouslySetInnerHTML - see
-# README "Security posture"), so no runtime code needs a policy. Browsers
-# without Trusted Types (Firefox/Safari) ignore the unknown directive.
+# Trusted Types (`require-trusted-types-for 'script'`) is intentionally NOT
+# used anymore: the Firebase Auth SDK dynamically injects the Google OAuth
+# helper from https://apis.google.com, which Trusted Types would block unless
+# we shipped a custom policy. The app still has zero DOM string sinks (no
+# innerHTML/eval/dangerouslySetInnerHTML - see README "Security posture"), so
+# this is a scoped trade-off for Google Sign-In, not a general relaxation.
 # style-src 'unsafe-inline' is kept for the JS-free static public/404.html
 # fallback (its inline <style>) - the React app itself sets no inline styles.
 # img-src has no data: - every image is a same-origin file.
+#
+# Remote origins are limited to Firebase Auth (identitytoolkit, securetoken,
+# firebaseapp, accounts.google.com, apis.google.com) and Firestore
+# (firestore.googleapis.com). No other remote script or frame is allowed.
 
 /*
   X-Content-Type-Options: nosniff
@@ -21,7 +28,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   Cross-Origin-Resource-Policy: same-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-gQNhKdrwge8FyDSdmA6Ap2ekBS3ZfD40GShUfcRdSAQ='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests; require-trusted-types-for 'script'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-gQNhKdrwge8FyDSdmA6Ap2ekBS3ZfD40GShUfcRdSAQ=' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

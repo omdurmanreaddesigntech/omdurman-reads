@@ -89,11 +89,11 @@ export default function Hero() {
           />
           <Link
             to="/challenge"
-            className="btn-secondary w-full sm:w-auto"
+            className="btn-secondary w-full text-sm sm:w-auto sm:text-base"
           >
-            <Icon name="trophy" className="h-4 w-4" />
+            <Icon name="trophy" className="h-4 w-4 shrink-0" />
             <span>{initiative.hero.challengeTeaserLabel}</span>
-            <Icon name="chevron" className="h-4 w-4 rotate-180" />
+            <Icon name="chevron" className="h-4 w-4 shrink-0 rotate-180" />
           </Link>
         </div>
       </div>

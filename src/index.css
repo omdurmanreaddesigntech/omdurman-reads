@@ -268,12 +268,15 @@ html.theme-transitioning body {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 3rem;
-    padding-inline: 2rem;
+    min-height: 3rem;
+    padding-block: 0.625rem;
+    padding-inline: 1.75rem;
     border-radius: var(--radius-pill);
     background-color: var(--color-primary);
     color: var(--color-background);
     font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
     transition: background-color 200ms;
   }
   .btn-primary:hover {
@@ -336,13 +339,16 @@ html.theme-transitioning body {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 3rem;
-    padding-inline: 2rem;
+    min-height: 3rem;
+    padding-block: 0.625rem;
+    padding-inline: 1.5rem;
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-border-soft);
     background-color: transparent;
     color: var(--color-primary);
     font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
     transition:
       background-color 200ms,
       border-color 200ms,
