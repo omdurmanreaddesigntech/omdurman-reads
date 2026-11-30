@@ -155,7 +155,7 @@ export default function ChallengePage() {
     liveBookConfig?.bookTitle && liveTotalPages > 0
       ? {
           id: liveRoundId,
-          roundNumber: liveBookConfig.roundNumber ?? 1,
+          roundNumber: liveBookConfig.roundNumber ?? 5,
           fridayDate: '',
           book: {
             title: liveBookConfig.bookTitle,

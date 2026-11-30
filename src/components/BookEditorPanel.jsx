@@ -35,7 +35,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit, dayLabels }) {
     bookConfig?.totalPages ? String(bookConfig.totalPages) : '170',
   )
   const [roundNumber, setRoundNumber] = useState(() =>
-    bookConfig?.roundNumber ? String(bookConfig.roundNumber) : '1',
+    bookConfig?.roundNumber ? String(bookConfig.roundNumber) : '5',
   )
   const [fieldErrors, setFieldErrors] = useState({})
   const [savingMode, setSavingMode] = useState(null)

@@ -314,8 +314,10 @@ describe('challengePreview dataset', () => {
     }
   })
 
-  it('provides 4 mock archived past rounds for the archive tab', () => {
+  it('provides 4 mock archived past rounds (weeks 1-4) and sets active preview round to week 5', () => {
     expect(PREVIEW_PAST_ROUNDS).toHaveLength(4)
+    expect(PREVIEW_PAST_ROUNDS.map((r) => r.roundNumber)).toEqual([4, 3, 2, 1])
+    expect(PREVIEW_CHALLENGE_ROUND.roundNumber).toBe(5)
     for (const round of PREVIEW_PAST_ROUNDS) {
       expect(round.book.title).toBeTruthy()
       expect(round.entries.length).toBeGreaterThanOrEqual(5)

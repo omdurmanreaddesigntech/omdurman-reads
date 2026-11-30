@@ -140,8 +140,8 @@ export function getMockLeaderboardEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES)
 const DEFAULT_PREVIEW_ENTRIES = getMockLeaderboardEntries(PREVIEW_BOOK_TOTAL_PAGES)
 
 export const PREVIEW_CHALLENGE_ROUND = {
-  id: 'preview-round-01',
-  roundNumber: 1,
+  id: 'preview-round-05',
+  roundNumber: 5,
   fridayDate: 'أسبوع التحدي الحالي',
   book: {
     title: 'موسم الهجرة إلى الشمال',
