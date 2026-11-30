@@ -10,9 +10,9 @@
  * Reused In:
  * ChallengePage.jsx
  */
-import { getInitials } from '../lib/challengeStore'
 import Icon from './icons'
 import RankAnimatedIcon from './RankAnimatedIcon'
+import ReaderAvatar from './ReaderAvatar'
 
 function formatPageProgress(currentPage, totalPages, labels) {
   return `${labels.pageUnit} ${currentPage} ${labels.ofLabel} ${totalPages}`
@@ -127,12 +127,11 @@ export default function LeaderboardTable({
                 </span>
 
                 <span className="relative inline-flex shrink-0">
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary"
-                  >
-                    {getInitials(entry.name)}
-                  </span>
+                  <ReaderAvatar
+                    name={entry.name}
+                    photoURL={entry.photoURL}
+                    className="h-8 w-8 bg-muted-surface text-xs text-primary"
+                  />
                   {isPodium && (
                     <span className="absolute -bottom-1 -end-1 inline-flex h-4 w-4 items-center justify-center rounded-pill bg-background shadow-card">
                       <RankAnimatedIcon rank={entry.rank} className="h-3 w-3" />
@@ -235,12 +234,11 @@ export default function LeaderboardTable({
                   </td>
                   <td className="px-4 py-3.5 align-middle">
                     <div className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary"
-                      >
-                        {getInitials(entry.name)}
-                      </span>
+                      <ReaderAvatar
+                        name={entry.name}
+                        photoURL={entry.photoURL}
+                        className="h-8 w-8 bg-muted-surface text-xs text-primary"
+                      />
                       <span className="font-bold text-foreground">{entry.name}</span>
                       {isMe && (
                         <span className="rounded-pill bg-primary px-2 py-0.5 text-xs font-bold text-background">

@@ -10,6 +10,7 @@ import {
   getInitials,
   mergeLiveAndMockLeaderboard,
   normalizeProgressRecord,
+  sanitizeGooglePhotoUrl,
   sortLiveLeaderboard,
   validateBookConfigInput,
 } from '../../src/lib/challengeStore'
@@ -135,6 +136,7 @@ describe('normalizeProgressRecord', () => {
 
     expect(result).toEqual({
       displayName: 'سارة أحمد',
+      photoURL: '',
       currentPage: 200,
       completedDays: 7,
       totalPages: 200,
@@ -314,13 +316,23 @@ describe('challengePreview dataset', () => {
     }
   })
 
-  it('provides 4 mock archived past rounds (weeks 1-4) and sets active preview round to week 5', () => {
+  it('provides 4 mock archived past rounds (weeks 1-4), sets active preview round to week 5, and ranks Muaz #3', () => {
     expect(PREVIEW_PAST_ROUNDS).toHaveLength(4)
     expect(PREVIEW_PAST_ROUNDS.map((r) => r.roundNumber)).toEqual([4, 3, 2, 1])
     expect(PREVIEW_CHALLENGE_ROUND.roundNumber).toBe(5)
+    expect(PREVIEW_CHALLENGE_ROUND.entries[2].rank).toBe(3)
+    expect(PREVIEW_CHALLENGE_ROUND.entries[2].name).toBe('معاذ الدليل')
     for (const round of PREVIEW_PAST_ROUNDS) {
       expect(round.book.title).toBeTruthy()
       expect(round.entries.length).toBeGreaterThanOrEqual(5)
     }
+  })
+
+  it('sanitizes Google Auth avatar URLs and rejects arbitrary external hosts', () => {
+    const valid = 'https://lh3.googleusercontent.com/a/ACg8ocSampleAvatar=s96-c'
+    expect(sanitizeGooglePhotoUrl(valid)).toBe(valid)
+    expect(sanitizeGooglePhotoUrl('https://evil.example.com/pixel.png')).toBe('')
+    expect(sanitizeGooglePhotoUrl('javascript:alert(1)')).toBe('')
+    expect(sanitizeGooglePhotoUrl('')).toBe('')
   })
 })

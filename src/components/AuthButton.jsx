@@ -16,8 +16,8 @@
 import { useState } from 'react'
 import { useAuth } from '../context/useAuth'
 import challengeCopy from '../data/challenge.json'
-import { getInitials } from '../lib/challengeStore'
 import Icon from './icons'
+import ReaderAvatar from './ReaderAvatar'
 
 function GoogleMark({ className = 'h-4 w-4' }) {
   return (
@@ -95,7 +95,6 @@ export default function AuthButton({
   }
 
   const displayName = user?.displayName?.trim() || copy.readerBadge
-  const initials = getInitials(displayName)
 
   return (
     <div className={fullWidth ? 'w-full space-y-2' : 'relative inline-flex flex-col items-end'}>
@@ -106,12 +105,11 @@ export default function AuthButton({
           }`}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary text-xs font-bold text-background"
-            >
-              {initials}
-            </span>
+            <ReaderAvatar
+              name={displayName}
+              photoURL={user?.photoURL ?? ''}
+              className="h-8 w-8 bg-primary text-xs text-background"
+            />
             <div className="min-w-0 text-start">
               <p className="max-w-[9rem] truncate text-xs font-bold text-heading">{displayName}</p>
               {isEditor && (

@@ -9,9 +9,9 @@
  * Reused In:
  * ChallengePage.jsx
  */
-import { getInitials } from '../lib/challengeStore'
 import Icon from './icons'
 import RankAnimatedIcon from './RankAnimatedIcon'
+import ReaderAvatar from './ReaderAvatar'
 
 export default function LeaderboardPodium({ mode = 'round', entries = [], labels }) {
   if (entries.length < 3) return null
@@ -49,18 +49,17 @@ export default function LeaderboardPodium({ mode = 'round', entries = [], labels
                 <span className="hidden sm:inline">{rankLabel}</span>
               </span>
 
-              {/* Calm profile circle with animated rank icon crest */}
+              {/* Calm profile circle (Google photo or initials) with animated rank icon crest */}
               <span className="relative mt-2.5 inline-flex sm:mt-3">
-                <span
-                  aria-hidden="true"
-                  className={`inline-flex items-center justify-center rounded-pill font-bold ${
+                <ReaderAvatar
+                  name={entry.name}
+                  photoURL={entry.photoURL}
+                  className={
                     isFirst
                       ? 'h-11 w-11 bg-on-panel-deep/15 text-sm text-on-panel-deep ring-1 ring-on-panel-deep/30 sm:h-12 sm:w-12 sm:text-base'
                       : 'h-9 w-9 bg-muted-surface text-xs text-heading ring-1 ring-border-soft sm:h-11 sm:w-11 sm:text-sm'
-                  }`}
-                >
-                  {getInitials(entry.name)}
-                </span>
+                  }
+                />
                 <span className="absolute -bottom-1 -end-1 inline-flex h-5 w-5 items-center justify-center rounded-pill bg-background shadow-card">
                   <RankAnimatedIcon rank={rank} className="h-3.5 w-3.5" />
                 </span>

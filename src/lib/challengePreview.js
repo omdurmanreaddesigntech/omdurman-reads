@@ -46,15 +46,16 @@ const RAW_PREVIEW_READERS = [
   },
   {
     id: 'preview-reader-03',
-    displayName: 'آمنة علي',
+    displayName: 'معاذ الدليل',
     completedDays: 5,
     reflection: 'أجمل ما في التحدي أننا نقرأ ونناقش الكتاب معاً كل أسبوع.',
-    streak: 2,
+    streak: 3,
+    isOwnerPreview: true,
     updatedAtMs: 1700000300000,
   },
   {
     id: 'preview-reader-04',
-    displayName: 'طارق حسن',
+    displayName: 'آمنة علي',
     completedDays: 4,
     reflection: 'تجاوزت منتصف الكتاب بثبات وبانتظار المرحلة الخامسة.',
     streak: 2,
@@ -115,7 +116,7 @@ const RAW_PREVIEW_READERS = [
  *
  * @param {number} [totalPages=PREVIEW_BOOK_TOTAL_PAGES]
  */
-export function getMockLeaderboardEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES) {
+export function getMockLeaderboardEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES, ownerPhotoURL = '') {
   const safeTotal = Number.isFinite(totalPages) && totalPages >= 10 ? Math.floor(totalPages) : PREVIEW_BOOK_TOTAL_PAGES
   return sortLiveLeaderboard(
     RAW_PREVIEW_READERS.map((reader) => ({
@@ -125,6 +126,7 @@ export function getMockLeaderboardEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES)
       ...normalizeProgressRecord(
         {
           displayName: reader.displayName,
+          photoURL: reader.isOwnerPreview ? ownerPhotoURL : '',
           completedDays: reader.completedDays,
           currentPage: getStageEndPage(reader.completedDays, safeTotal),
           reflection: reader.reflection,
@@ -154,6 +156,7 @@ export const PREVIEW_CHALLENGE_ROUND = {
     isMock: true,
     rank: entry.rank,
     name: entry.displayName,
+    photoURL: entry.photoURL ?? '',
     completedDays: entry.completedDays,
     currentPage: entry.currentPage,
     progressPercent: entry.progressPercent,

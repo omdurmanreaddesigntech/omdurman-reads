@@ -195,6 +195,7 @@ export default function FridayCheckInCard({
       roundId: liveRoundId,
       uid: user.uid,
       displayName: name || user.displayName || labels.auth.readerBadge,
+      photoURL: user.photoURL || '',
       currentPage: isAdvancing ? validation.resolvedPage : prevAnchored.currentPage,
       completedDays: nextDays,
       totalPages,
@@ -251,25 +252,15 @@ export default function FridayCheckInCard({
                 </div>
               </div>
 
-              <span
-                className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 text-xs font-bold ${
-                  canCheckIn
-                    ? 'bg-primary text-background'
-                    : 'border border-border-soft bg-muted-surface text-foreground'
-                }`}
-              >
-                {canCheckIn && (
+              {(FORCE_FRIDAY_PREVIEW || canCheckIn) && (
+                <span className="inline-flex items-center gap-2 rounded-pill bg-primary px-3 py-1 text-xs font-bold text-background">
                   <span
                     aria-hidden="true"
                     className="live-dot inline-block h-2 w-2 rounded-pill bg-background"
                   />
-                )}
-                {FORCE_FRIDAY_PREVIEW
-                  ? fridayWindow.previewBadge
-                  : canCheckIn
-                    ? fridayWindow.openBadge
-                    : fridayWindow.closedBadge}
-              </span>
+                  {FORCE_FRIDAY_PREVIEW ? fridayWindow.previewBadge : fridayWindow.openBadge}
+                </span>
+              )}
             </div>
 
             <p className="mt-4 text-sm text-foreground/85">

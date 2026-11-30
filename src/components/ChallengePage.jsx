@@ -65,6 +65,7 @@ function toChallengeTableEntry(entry) {
     id: entry.id,
     rank: entry.rank,
     name: entry.displayName,
+    photoURL: entry.photoURL ?? '',
     completedDays: entry.completedDays,
     currentPage: entry.currentPage,
     progressPercent: entry.progressPercent,
@@ -142,14 +143,29 @@ export default function ChallengePage() {
       ? liveTotalPages
       : staticActiveRound?.book?.totalPages ?? PREVIEW_CHALLENGE_ROUND.book.totalPages
 
+  const ownerPhotoURL = isEditor && user?.photoURL ? user.photoURL : ''
+
   const mergedLiveEntries =
     liveRoundId && liveTotalPages > 0
       ? mergeLiveAndMockLeaderboard(
           normalizedLiveEntries,
-          ENABLE_MOCK_LEADERBOARD_FILLERS ? getMockLeaderboardEntries(liveTotalPages) : [],
+          ENABLE_MOCK_LEADERBOARD_FILLERS
+            ? getMockLeaderboardEntries(liveTotalPages, ownerPhotoURL)
+            : [],
           MAX_CHALLENGE_LEADERBOARD,
         ).map(toChallengeTableEntry)
       : []
+
+  const previewRoundWithOwnerPhoto =
+    ENABLE_MOCK_LEADERBOARD_FILLERS && ownerPhotoURL
+      ? {
+          ...PREVIEW_CHALLENGE_ROUND,
+          entries: getMockLeaderboardEntries(
+            PREVIEW_CHALLENGE_ROUND.book.totalPages,
+            ownerPhotoURL,
+          ).map(toChallengeTableEntry),
+        }
+      : PREVIEW_CHALLENGE_ROUND
 
   const effectiveActiveRound =
     liveBookConfig?.bookTitle && liveTotalPages > 0
@@ -165,7 +181,7 @@ export default function ChallengePage() {
           summary: [],
           entries: mergedLiveEntries,
         }
-      : staticActiveRound ?? (ENABLE_MOCK_LEADERBOARD_FILLERS ? PREVIEW_CHALLENGE_ROUND : null)
+      : staticActiveRound ?? (ENABLE_MOCK_LEADERBOARD_FILLERS ? previewRoundWithOwnerPhoto : null)
 
   const inListRank =
     user?.uid && effectiveActiveRound
@@ -201,6 +217,7 @@ export default function ChallengePage() {
           id: entry.id,
           rank: entry.rank,
           name: entry.name,
+          photoURL: entry.photoURL ?? '',
           totalPoints: entry.points,
           booksFinished: entry.status === 'finished' ? 1 : 0,
           roundsParticipated: 1,

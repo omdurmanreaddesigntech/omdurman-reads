@@ -31,15 +31,16 @@ rules_version = '2';
 //            Owner can create/update ONLY on the active round while hidden == false,
 //            advancing at most 1 of the 7 balanced daily stages per progress action
 //            with a server-enforced 4-hour honesty cooldown (`lastProgressAt`).
-//            Non-advancing edits (e.g., displayName/reflection) do not require
-//            waiting 4 hours and cannot tamper with `lastProgressAt`.
+//            Non-advancing edits (e.g., displayName/photoURL/reflection) do not
+//            require waiting 4 hours and cannot tamper with `lastProgressAt`.
 //            Book Editor can moderate (update ONLY hidden + updatedAt) on active
-//            or past rounds (supporting both new 8-key and legacy 6-key docs), and
-//            is the only actor allowed to delete entries (blocks moderation and
-//            cooldown evasion).
+//            or past rounds (supporting 9-key, legacy 8-key, and legacy 6-key
+//            docs), and is the only actor allowed to delete entries (blocks
+//            moderation and cooldown evasion).
 //    PII Rule: MUST NEVER contain email, uid, or any PII (strictly enforced by exact allowed keys).
-//    Fields (all 8 required on reader writes, no extraneous keys allowed):
+//    Fields (all 9 required on reader writes, no extraneous keys allowed):
 //      - displayName:    string (2..60 chars, non-blank)            - Public reader display name / nickname
+//      - photoURL:       string (0..512 chars; '' or https://<host>.googleusercontent.com/<path>) - Optional Google Auth avatar URL
 //      - currentPage:    int (0..challengeConfig.totalPages)        - Current page reached
 //      - completedDays:  int (0..7)                                 - Completed 7-day reading stages
 //      - finished:       bool (== completedDays >= 7 || currentPage >= totalPages) - Derived completion flag
@@ -113,6 +114,15 @@ service cloud.firestore {
 
     function validStringMaxLength(value, maxLen) {
       return value is string && value.size() <= maxLen;
+    }
+
+    function isValidGooglePhotoUrl(value) {
+      return value is string &&
+        value.size() <= 512 &&
+        (
+          value == '' ||
+          value.matches('^https://[a-zA-Z0-9-]+\\.googleusercontent\\.com/[^\\s]{1,460}$')
+        );
     }
 
     // Balanced 7-day page split matching JS integer partitioning:
@@ -191,6 +201,7 @@ service cloud.firestore {
     function isValidProgressData(data, totalPages) {
       let allowedKeys = [
         'displayName',
+        'photoURL',
         'currentPage',
         'completedDays',
         'finished',
@@ -201,6 +212,7 @@ service cloud.firestore {
       ];
       return hasExactFields(data, allowedKeys) &&
         validNonBlankString(data.displayName, 2, 60) &&
+        isValidGooglePhotoUrl(data.photoURL) &&
         data.currentPage is int &&
         data.currentPage >= 0 &&
         data.currentPage <= totalPages &&
@@ -289,7 +301,18 @@ service cloud.firestore {
     }
 
     function isValidProgressModeration(newData, oldData) {
-      let newSchemaKeys = [
+      let currentSchemaKeys = [
+        'displayName',
+        'photoURL',
+        'currentPage',
+        'completedDays',
+        'finished',
+        'reflection',
+        'hidden',
+        'lastProgressAt',
+        'updatedAt'
+      ];
+      let legacy8SchemaKeys = [
         'displayName',
         'currentPage',
         'completedDays',
@@ -299,7 +322,7 @@ service cloud.firestore {
         'lastProgressAt',
         'updatedAt'
       ];
-      let legacySchemaKeys = [
+      let legacy6SchemaKeys = [
         'displayName',
         'currentPage',
         'finished',
@@ -307,7 +330,11 @@ service cloud.firestore {
         'hidden',
         'updatedAt'
       ];
-      return (hasExactFields(newData, newSchemaKeys) || hasExactFields(newData, legacySchemaKeys)) &&
+      return (
+          hasExactFields(newData, currentSchemaKeys) ||
+          hasExactFields(newData, legacy8SchemaKeys) ||
+          hasExactFields(newData, legacy6SchemaKeys)
+        ) &&
         newData.diff(oldData).affectedKeys().hasOnly(['hidden', 'updatedAt']) &&
         newData.hidden is bool &&
         newData.updatedAt is timestamp &&
@@ -375,7 +402,7 @@ service cloud.firestore {
           isValidProgressUpdateForActiveRound(roundId, request.resource.data, resource.data)
         ) || (
           // Editor moderation path: toggle hidden + server timestamp only (active or archived rounds,
-          // compatible with both 8-key and legacy 6-key entries)
+          // compatible with 9-key, legacy 8-key, and legacy 6-key entries)
           isBookEditor() &&
           isValidProgressModeration(request.resource.data, resource.data)
         );

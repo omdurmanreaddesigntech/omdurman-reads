@@ -22,7 +22,15 @@ const FALLBACK_READER_NAME = 'قارئ أمدرمان'
 const MAX_REFLECTION_LENGTH = 240
 const MAX_DISPLAY_NAME_LENGTH = 60
 const MAX_LEADERBOARD_FETCH = 50
+const GOOGLE_PHOTO_URL_RE = /^https:\/\/[a-zA-Z0-9-]+\.googleusercontent\.com\/[^\s]{1,460}$/
 const noop = () => {}
+
+/** Allows only verified Google Auth avatar URLs (`*.googleusercontent.com`). */
+export function sanitizeGooglePhotoUrl(value) {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed || trimmed.length > 512) return ''
+  return GOOGLE_PHOTO_URL_RE.test(trimmed) ? trimmed : ''
+}
 
 function toSafeInt(value, fallback = 0) {
   const parsed = Number(value)
@@ -58,6 +66,7 @@ function toPublicProgress(raw) {
         : 0
   return {
     displayName: safeDisplayName(source.displayName),
+    photoURL: sanitizeGooglePhotoUrl(source.photoURL),
     currentPage: Math.max(0, toSafeInt(source.currentPage, 0)),
     completedDays:
       'completedDays' in source && Number.isFinite(Number(source.completedDays))
@@ -177,6 +186,7 @@ export function normalizeProgressRecord(raw, totalPages) {
 
   return {
     displayName: safeDisplayName(source.displayName),
+    photoURL: sanitizeGooglePhotoUrl(source.photoURL),
     currentPage: resolved.currentPage,
     completedDays: resolved.completedDays,
     totalPages: safeTotalPages,
@@ -372,6 +382,7 @@ export async function upsertReaderProgress({
   roundId,
   uid,
   displayName,
+  photoURL = '',
   currentPage,
   completedDays,
   totalPages,
@@ -425,6 +436,7 @@ export async function upsertReaderProgress({
 
   await setDoc(doc(services.db, 'rounds', roundId, 'progress', uid), {
     displayName: safeDisplayName(displayName),
+    photoURL: sanitizeGooglePhotoUrl(photoURL || previousRecord?.photoURL || ''),
     currentPage: finalPage,
     completedDays: finalCompletedDays,
     finished,

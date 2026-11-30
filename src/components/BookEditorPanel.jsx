@@ -18,7 +18,6 @@ import { useEffect, useId, useState } from 'react'
 import { useAuth } from '../context/useAuth'
 import challengeCopy from '../data/challenge.json'
 import {
-  getInitials,
   normalizeProgressRecord,
   saveActiveBookConfig,
   setReaderHiddenStatus,
@@ -27,6 +26,7 @@ import {
 } from '../lib/challengeStore'
 import { buildPageCategories, TOTAL_READING_DAYS } from '../lib/readingPace'
 import Icon from './icons'
+import ReaderAvatar from './ReaderAvatar'
 
 function BookEditorForm({ bookConfig, user, copy, pageUnit, dayLabels }) {
   const [bookTitle, setBookTitle] = useState(() => bookConfig?.bookTitle ?? '')
@@ -408,12 +408,11 @@ export default function BookEditorPanel({ bookConfig }) {
                     className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-soft bg-muted-surface/60 px-4 py-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-card text-xs font-bold text-primary"
-                      >
-                        {getInitials(normalized.displayName)}
-                      </span>
+                      <ReaderAvatar
+                        name={normalized.displayName}
+                        photoURL={normalized.photoURL}
+                        className="h-9 w-9 bg-card text-xs text-primary"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="truncate text-sm font-bold text-foreground">

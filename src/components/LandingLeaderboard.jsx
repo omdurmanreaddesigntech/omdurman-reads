@@ -19,13 +19,14 @@ import {
   ENABLE_MOCK_LEADERBOARD_FILLERS, getMockLeaderboardEntries, PREVIEW_CHALLENGE_ROUND,
 } from '../lib/challengePreview'
 import {
-  fetchReaderRankInRound, getInitials, mergeLiveAndMockLeaderboard, normalizeProgressRecord,
+  fetchReaderRankInRound, mergeLiveAndMockLeaderboard, normalizeProgressRecord,
   subscribeActiveBookConfig, subscribeReaderProgress, subscribeTopReaders,
 } from '../lib/challengeStore'
 import { isFirebaseConfigured } from '../lib/firebase'
 import { TOTAL_READING_DAYS } from '../lib/readingPace'
 import Icon from './icons'
 import RankAnimatedIcon from './RankAnimatedIcon'
+import ReaderAvatar from './ReaderAvatar'
 import SectionHeading from './SectionHeading'
 import SpotlightCard from './SpotlightCard'
 
@@ -73,7 +74,7 @@ function ProgressBarSvg({ percent, label, inverted = false }) {
 }
 
 export default function LandingLeaderboard() {
-  const { user } = useAuth()
+  const { user, isEditor } = useAuth()
   const configured = isFirebaseConfigured()
   const [configState, setConfigState] = useState({ loaded: !configured, config: null })
   const [liveRowsState, setLiveRowsState] = useState({ roundId: '', rows: [], error: false })
@@ -140,7 +141,10 @@ export default function LandingLeaderboard() {
         ),
       }))
 
-  const mockEntries = ENABLE_MOCK_LEADERBOARD_FILLERS ? getMockLeaderboardEntries(totalPages) : []
+  const ownerPhotoURL = isEditor && user?.photoURL ? user.photoURL : ''
+  const mockEntries = ENABLE_MOCK_LEADERBOARD_FILLERS
+    ? getMockLeaderboardEntries(totalPages, ownerPhotoURL)
+    : []
   const entries = isLoading
     ? []
     : mergeLiveAndMockLeaderboard(allLiveEntries, mockEntries, MAX_LANDING_READERS)
@@ -249,16 +253,15 @@ export default function LandingLeaderboard() {
                         </span>
 
                         <span className="relative inline-flex shrink-0">
-                          <span
-                            aria-hidden="true"
-                            className={`inline-flex h-9 w-9 items-center justify-center rounded-pill text-xs font-bold ${
+                          <ReaderAvatar
+                            name={entry.displayName}
+                            photoURL={entry.photoURL}
+                            className={`h-9 w-9 text-xs ${
                               isFirst
                                 ? 'bg-on-panel-deep/15 text-on-panel-deep'
                                 : 'bg-muted-surface text-primary'
                             }`}
-                          >
-                            {getInitials(entry.displayName)}
-                          </span>
+                          />
                           {isTopThree && (
                             <span className="absolute -bottom-1 -end-1 inline-flex h-4 w-4 items-center justify-center rounded-pill bg-background shadow-card">
                               <RankAnimatedIcon rank={entry.rank} className="h-3.5 w-3.5" />
@@ -346,16 +349,15 @@ export default function LandingLeaderboard() {
                             <span>#{entry.rank}</span>
                           </span>
 
-                          <span
-                            aria-hidden="true"
-                            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-xs font-bold ${
+                          <ReaderAvatar
+                            name={entry.displayName}
+                            photoURL={entry.photoURL}
+                            className={`h-10 w-10 text-xs ${
                               isFirst
                                 ? 'bg-on-panel-deep/15 text-on-panel-deep'
                                 : 'bg-muted-surface text-primary'
                             }`}
-                          >
-                            {getInitials(entry.displayName)}
-                          </span>
+                          />
 
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">

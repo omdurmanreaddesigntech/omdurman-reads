@@ -15,11 +15,12 @@
 # this is a scoped trade-off for Google Sign-In, not a general relaxation.
 # style-src 'unsafe-inline' is kept for the JS-free static public/404.html
 # fallback (its inline <style>) - the React app itself sets no inline styles.
-# img-src has no data: - every image is a same-origin file.
+# img-src allows same-origin files plus Google Auth profile avatars
+# (`*.googleusercontent.com`), keeping data: and arbitrary remote hosts blocked.
 #
 # Remote origins are limited to Firebase Auth (identitytoolkit, securetoken,
-# firebaseapp, accounts.google.com, apis.google.com) and Firestore
-# (firestore.googleapis.com). No other remote script or frame is allowed.
+# firebaseapp, accounts.google.com, apis.google.com), Google profile avatars
+# (googleusercontent.com), and Firestore (firestore.googleapis.com).
 
 /*
   X-Content-Type-Options: nosniff
@@ -28,7 +29,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   Cross-Origin-Resource-Policy: same-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-gQNhKdrwge8FyDSdmA6Ap2ekBS3ZfD40GShUfcRdSAQ=' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-gQNhKdrwge8FyDSdmA6Ap2ekBS3ZfD40GShUfcRdSAQ=' https://apis.google.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://lh3.googleusercontent.com https://*.googleusercontent.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
