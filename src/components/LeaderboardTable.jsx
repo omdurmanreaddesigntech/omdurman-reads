@@ -14,13 +14,6 @@ import { getInitials } from '../lib/challengeStore'
 import Icon from './icons'
 import RankAnimatedIcon from './RankAnimatedIcon'
 
-function avatarRankClass(rank) {
-  if (rank === 1) return 'rank-1-avatar-fire'
-  if (rank === 2) return 'rank-2-avatar-charge'
-  if (rank === 3) return 'rank-3-avatar-star'
-  return ''
-}
-
 function formatPageProgress(currentPage, totalPages, labels) {
   return `${labels.pageUnit} ${currentPage} ${labels.ofLabel} ${totalPages}`
 }
@@ -136,9 +129,7 @@ export default function LeaderboardTable({
                 <span className="relative inline-flex shrink-0">
                   <span
                     aria-hidden="true"
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary ${avatarRankClass(
-                      entry.rank,
-                    )}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary"
                   >
                     {getInitials(entry.name)}
                   </span>
@@ -246,9 +237,7 @@ export default function LeaderboardTable({
                     <div className="flex items-center gap-2.5">
                       <span
                         aria-hidden="true"
-                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary ${avatarRankClass(
-                          entry.rank,
-                        )}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-muted-surface text-xs font-bold text-primary"
                       >
                         {getInitials(entry.name)}
                       </span>

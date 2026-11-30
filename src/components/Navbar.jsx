@@ -208,7 +208,7 @@ export default function Navbar() {
       >
       <nav
         aria-label="التنقل الرئيسي"
-        className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3"
+        className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6"
       >
         <Link
           to="/"

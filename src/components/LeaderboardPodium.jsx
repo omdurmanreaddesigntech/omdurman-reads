@@ -13,13 +13,6 @@ import { getInitials } from '../lib/challengeStore'
 import Icon from './icons'
 import RankAnimatedIcon from './RankAnimatedIcon'
 
-function avatarRankClass(rank) {
-  if (rank === 1) return 'rank-1-avatar-fire'
-  if (rank === 2) return 'rank-2-avatar-charge'
-  if (rank === 3) return 'rank-3-avatar-star'
-  return ''
-}
-
 export default function LeaderboardPodium({ mode = 'round', entries = [], labels }) {
   if (entries.length < 3) return null
 
@@ -56,15 +49,15 @@ export default function LeaderboardPodium({ mode = 'round', entries = [], labels
                 <span className="hidden sm:inline">{rankLabel}</span>
               </span>
 
-              {/* Animated profile circle ONLY (card stays calm & static) */}
+              {/* Calm profile circle with animated rank icon crest */}
               <span className="relative mt-2.5 inline-flex sm:mt-3">
                 <span
                   aria-hidden="true"
                   className={`inline-flex items-center justify-center rounded-pill font-bold ${
                     isFirst
-                      ? 'h-11 w-11 bg-on-panel-deep/15 text-sm text-on-panel-deep sm:h-12 sm:w-12 sm:text-base'
-                      : 'h-9 w-9 bg-muted-surface text-xs text-heading sm:h-11 sm:w-11 sm:text-sm'
-                  } ${avatarRankClass(rank)}`}
+                      ? 'h-11 w-11 bg-on-panel-deep/15 text-sm text-on-panel-deep ring-1 ring-on-panel-deep/30 sm:h-12 sm:w-12 sm:text-base'
+                      : 'h-9 w-9 bg-muted-surface text-xs text-heading ring-1 ring-border-soft sm:h-11 sm:w-11 sm:text-sm'
+                  }`}
                 >
                   {getInitials(entry.name)}
                 </span>

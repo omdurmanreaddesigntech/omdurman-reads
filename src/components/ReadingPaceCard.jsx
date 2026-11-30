@@ -434,7 +434,7 @@ export default function ReadingPaceCard({
               pageUnit={labels.pageUnit}
             />
 
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="rounded-card border border-border-soft bg-card p-3.5 text-center shadow-card">
                 <dt className="text-xs font-medium text-muted-ink">{copy.dailyGoalLabel}</dt>
                 <dd className="mt-1 text-h3 font-bold tabular-nums text-heading">
@@ -449,7 +449,7 @@ export default function ReadingPaceCard({
                   <span className="ms-1 text-xs font-medium text-muted-ink">{labels.pageUnit}</span>
                 </dd>
               </div>
-              <div className="rounded-card border border-border-soft bg-card p-3.5 text-center shadow-card">
+              <div className="hidden rounded-card border border-border-soft bg-card p-3.5 text-center shadow-card sm:block">
                 <dt className="text-xs font-medium text-muted-ink">{copy.daysLeftLabel}</dt>
                 <dd className="mt-1 text-h3 font-bold tabular-nums text-heading">
                   {windowState.isOpen ? (

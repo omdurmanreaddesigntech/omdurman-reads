@@ -89,6 +89,12 @@ test('reading challenge page: no back button, iOS cooldown toast, 4 archive roun
   await expect(page.locator('input[type="range"]')).toHaveCount(0)
   await expect(page.getByText(challenge.bookEditor.heading)).toHaveCount(0)
 
+  // 3 tab buttons use concise Arabic labels and contain zero icons.
+  await expect(page.locator('#tab-round')).toHaveText('جولة الأسبوع')
+  await expect(page.locator('#tab-season')).toHaveText('متصدرين للموسم')
+  await expect(page.locator('#tab-archive')).toHaveText('الجولات السابقة')
+  await expect(page.locator('[role="tablist"] svg')).toHaveCount(0)
+
   // Challenge table deduplicates Top 3 (shown in Podium) -> 7 rows remain (#4-#10).
   await expect(page.locator('#panel-round tbody tr')).toHaveCount(7)
 
@@ -104,16 +110,17 @@ test('reading challenge page: no back button, iOS cooldown toast, 4 archive roun
   await expect(toast.getByText(challenge.paceCalculator.cooldownSimplePrefix)).toBeVisible()
 })
 
-test('landing top-10 leaderboard sits after hero, animates top-3 avatar circles only, and links to /challenge', async ({ page }) => {
+test('landing top-10 leaderboard sits after hero, animates top-3 icons only, and links to /challenge', async ({ page }) => {
   await page.goto('/')
   const leaderboard = page.locator('#leaderboard')
   await expect(leaderboard.getByRole('heading', { level: 2 })).toHaveText(
     challenge.landingLeaderboard.heading,
   )
   await expect(leaderboard.locator('ol.sm\\:block > li')).toHaveCount(10)
-  await expect(leaderboard.locator('ol.sm\\:block .rank-1-avatar-fire')).toHaveCount(1)
-  await expect(leaderboard.locator('ol.sm\\:block .rank-2-avatar-charge')).toHaveCount(1)
-  await expect(leaderboard.locator('ol.sm\\:block .rank-3-avatar-star')).toHaveCount(1)
+  await expect(leaderboard.locator('ol.sm\\:block .rank-icon-fire')).toHaveCount(1)
+  await expect(leaderboard.locator('ol.sm\\:block .rank-icon-charge')).toHaveCount(1)
+  await expect(leaderboard.locator('ol.sm\\:block .rank-icon-star')).toHaveCount(1)
+  await expect(leaderboard.locator('.rank-1-avatar-fire, .rank-2-avatar-charge, .rank-3-avatar-star')).toHaveCount(0)
 
   const leaderboardTop = await leaderboard.evaluate((el) => el.getBoundingClientRect().top)
   const aboutTop = await page.locator('#about').evaluate((el) => el.getBoundingClientRect().top)
@@ -165,5 +172,37 @@ test.describe('mobile viewport (390px)', () => {
     await officesNav.click()
     await expect(page).toHaveURL(/\/offices$/)
     await expect(page.getByRole('button', { name: 'إغلاق القائمة' })).toBeHidden()
+  })
+
+  test('mobile pages and all /challenge tabs have zero horizontal overflow and hide days-left tile', async ({ page }) => {
+    const assertNoOverflow = async (label) => {
+      const metrics = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }))
+      expect(metrics.scrollWidth, `${label} horizontal overflow`).toBeLessThanOrEqual(
+        metrics.clientWidth,
+      )
+    }
+
+    await page.goto('/')
+    await assertNoOverflow('home')
+
+    await page.goto('/offices')
+    await assertNoOverflow('offices')
+
+    await page.goto('/challenge')
+    await expect(page.getByText(challenge.paceCalculator.daysLeftLabel)).toBeHidden()
+    await assertNoOverflow('challenge-round')
+
+    await page.locator('#tab-season').click()
+    await assertNoOverflow('challenge-season')
+
+    await page.locator('#tab-archive').click()
+    await assertNoOverflow('challenge-archive')
+    // Archive leaderboard mobile list is visible and bounded inside 390px viewport.
+    const archiveBox = await page.locator('#panel-archive ul').first().boundingBox()
+    expect(archiveBox.x).toBeGreaterThanOrEqual(0)
+    expect(archiveBox.x + archiveBox.width).toBeLessThanOrEqual(390.5)
   })
 })

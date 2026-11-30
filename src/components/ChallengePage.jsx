@@ -39,7 +39,6 @@ import { buildPageCategories, TOTAL_READING_DAYS } from '../lib/readingPace'
 import { BadgesShelf, PreLaunchArenaCard, WeeklyBookCard } from './ChallengeCards'
 import DailyMedalsShelf from './DailyMedalsShelf'
 import FridayCheckInCard, { FORCE_FRIDAY_PREVIEW } from './FridayCheckInCard'
-import Icon from './icons'
 import LeaderboardPodium from './LeaderboardPodium'
 import LeaderboardTable from './LeaderboardTable'
 import ReadingPaceCard from './ReadingPaceCard'
@@ -246,24 +245,9 @@ export default function ChallengePage() {
     null
 
   const tabs = [
-    {
-      id: 'round',
-      label: challengeCopy.tabs.round,
-      shortLabel: challengeCopy.tabsShort.round,
-      icon: 'book',
-    },
-    {
-      id: 'season',
-      label: challengeCopy.tabs.season,
-      shortLabel: challengeCopy.tabsShort.season,
-      icon: 'trophy',
-    },
-    {
-      id: 'archive',
-      label: challengeCopy.tabs.archive,
-      shortLabel: challengeCopy.tabsShort.archive,
-      icon: 'calendar',
-    },
+    { id: 'round', label: challengeCopy.tabs.round },
+    { id: 'season', label: challengeCopy.tabs.season },
+    { id: 'archive', label: challengeCopy.tabs.archive },
   ]
 
   return (
@@ -274,7 +258,7 @@ export default function ChallengePage() {
           <p className="mx-auto mt-3 max-w-2xl text-lead text-muted-ink">{season.description}</p>
         </header>
 
-        <div className="mx-auto mt-8 max-w-6xl space-y-10 sm:mt-10">
+        <div className="mx-auto mt-8 w-full min-w-0 max-w-6xl space-y-10 sm:mt-10">
           {/* Strictly conditional Book Editor Panel (editor email only) */}
           {isEditor && user && (
             <Suspense fallback={null}>
@@ -322,7 +306,7 @@ export default function ChallengePage() {
 
           {/* Row 3: Mobile-First 3-Tab Segmented Control + Compact Top-3 Podium + Remaining 7 */}
           {effectiveActiveRound && (
-            <div>
+            <div className="min-w-0">
               <div
                 role="tablist"
                 aria-label={challengeCopy.tabsLabel}
@@ -339,15 +323,13 @@ export default function ChallengePage() {
                       aria-selected={isSelected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4 sm:text-sm ${
+                      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-1.5 py-2 text-center text-xs font-bold leading-tight transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4 sm:text-sm ${
                         isSelected
                           ? 'bg-primary text-background shadow-card'
                           : 'text-muted-ink hover:text-foreground'
                       }`}
                     >
-                      <Icon name={tab.icon} className="hidden h-4 w-4 shrink-0 sm:inline" />
-                      <span className="sm:hidden">{tab.shortLabel}</span>
-                      <span className="hidden sm:inline">{tab.label}</span>
+                      <span>{tab.label}</span>
                     </button>
                   )
                 })}
@@ -431,7 +413,7 @@ export default function ChallengePage() {
                       <>
                         <div
                           aria-label={challengeCopy.selectPastRoundLabel}
-                          className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible"
+                          className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
                         >
                           {effectivePastRounds.map((round) => {
                             const isCurrent = selectedPastRound?.id === round.id
@@ -440,13 +422,23 @@ export default function ChallengePage() {
                                 key={round.id}
                                 type="button"
                                 onClick={() => setSelectedArchiveId(round.id)}
-                                className={`min-h-11 shrink-0 whitespace-nowrap rounded-pill border px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm ${
+                                className={`flex min-h-11 min-w-0 flex-col items-start justify-center rounded-card border px-3 py-2 text-start text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:gap-1.5 sm:rounded-pill sm:px-4 sm:text-sm ${
                                   isCurrent
                                     ? 'border-primary bg-primary text-background shadow-card'
                                     : 'border-border-soft bg-card text-foreground hover:border-accent/60'
                                 }`}
                               >
-                                {challengeCopy.roundLabel} {round.roundNumber} · {round.book.title}
+                                <span
+                                  className={`shrink-0 text-[11px] sm:text-sm ${
+                                    isCurrent ? 'text-background/85 sm:text-background' : 'text-primary'
+                                  }`}
+                                >
+                                  {challengeCopy.roundLabel} {round.roundNumber}
+                                </span>
+                                <span className="hidden sm:inline" aria-hidden="true">
+                                  ·
+                                </span>
+                                <span className="w-full truncate sm:w-auto">{round.book.title}</span>
                               </button>
                             )
                           })}

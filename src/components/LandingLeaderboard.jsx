@@ -32,13 +32,6 @@ import SpotlightCard from './SpotlightCard'
 const staticChallenge = getChallengeData()
 const MAX_LANDING_READERS = 10
 
-function avatarRankClass(rank) {
-  if (rank === 1) return 'rank-1-avatar-fire'
-  if (rank === 2) return 'rank-2-avatar-charge'
-  if (rank === 3) return 'rank-3-avatar-star'
-  return ''
-}
-
 function ProgressBarSvg({ percent, label, inverted = false }) {
   const clamped = Math.min(100, Math.max(0, Math.round(percent)))
   return (
@@ -262,7 +255,7 @@ export default function LandingLeaderboard() {
                               isFirst
                                 ? 'bg-on-panel-deep/15 text-on-panel-deep'
                                 : 'bg-muted-surface text-primary'
-                            } ${avatarRankClass(entry.rank)}`}
+                            }`}
                           >
                             {getInitials(entry.displayName)}
                           </span>
@@ -359,7 +352,7 @@ export default function LandingLeaderboard() {
                               isFirst
                                 ? 'bg-on-panel-deep/15 text-on-panel-deep'
                                 : 'bg-muted-surface text-primary'
-                            } ${avatarRankClass(entry.rank)}`}
+                            }`}
                           >
                             {getInitials(entry.displayName)}
                           </span>
