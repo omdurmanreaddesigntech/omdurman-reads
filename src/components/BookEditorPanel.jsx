@@ -227,8 +227,8 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit, dayLabels }) {
                 key={slot.id}
                 className="rounded-card border border-border-soft bg-background/70 px-2.5 py-2 text-center"
               >
-                <span className="block text-xs font-bold text-primary">
-                  {dayLabels[slot.index] ?? slot.dayNumber}
+                <span className="block text-xs font-bold tabular-nums text-primary">
+                  {dayLabels[slot.index] ?? slot.dayNumber} · {slot.targetPercent}%
                 </span>
                 <span className="mt-0.5 block text-xs tabular-nums text-muted-ink">
                   {slot.startPage}-{slot.endPage}

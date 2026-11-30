@@ -160,13 +160,23 @@ export default function ChallengePage() {
       : staticActiveRound?.book?.totalPages ?? PREVIEW_CHALLENGE_ROUND.book.totalPages
 
   const ownerPhotoURL = ownerAvatarUrl || (isEditor ? currentUserPhoto : '')
+  const ownerHasLiveEntry = Boolean(
+    liveRoundId &&
+      normalizedLiveEntries.some(
+        (entry) =>
+          (isEditor && user?.uid && entry.id === user.uid) ||
+          (ownerPhotoURL && entry.photoURL && entry.photoURL === ownerPhotoURL),
+      ),
+  )
 
   const mergedLiveEntries =
     liveRoundId && liveTotalPages > 0
       ? mergeLiveAndMockLeaderboard(
           normalizedLiveEntries,
           ENABLE_MOCK_LEADERBOARD_FILLERS
-            ? getMockLeaderboardEntries(liveTotalPages, ownerPhotoURL)
+            ? getMockLeaderboardEntries(liveTotalPages, ownerPhotoURL).filter(
+                (entry) => !(ownerHasLiveEntry && entry.isOwnerPreview),
+              )
             : [],
           MAX_CHALLENGE_LEADERBOARD,
         ).map(toChallengeTableEntry)

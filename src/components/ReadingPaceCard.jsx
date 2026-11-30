@@ -125,7 +125,8 @@ export default function ReadingPaceCard({
   }, [cooldown.isLocked])
 
   useEffect(() => {
-    if (!canCloudSync || !user?.uid || readerRecord !== null) return
+    const hasCloudProgress = Boolean(readerRecord && (readerRecord.completedDays > 0 || readerRecord.currentPage > 0))
+    if (!canCloudSync || !user?.uid || hasCloudProgress) return
     const syncKey = `${user.uid}:${liveRoundId}`
     if (autoSyncedUidRef.current === syncKey) return
     if (localProgress.completedDays <= 0 && localProgress.currentPage <= 0) return
@@ -133,8 +134,7 @@ export default function ReadingPaceCard({
     autoSyncedUidRef.current = syncKey
     const firstStageDays = Math.min(1, localProgress.completedDays)
     const firstStageCap = getStageEndPage(1, effectiveTotal)
-    const firstStagePage =
-      firstStageDays === 1 ? firstStageCap : Math.min(localProgress.currentPage, firstStageCap)
+    const firstStagePage = firstStageDays === 1 ? firstStageCap : Math.min(localProgress.currentPage, firstStageCap)
 
     upsertReaderProgress({
       roundId: liveRoundId,
@@ -144,20 +144,11 @@ export default function ReadingPaceCard({
       currentPage: firstStagePage,
       completedDays: firstStageDays,
       totalPages: effectiveTotal,
-      previousRecord: null,
+      previousRecord: readerRecord,
     })
       .then(() => setSyncState('saved'))
       .catch(() => {})
-  }, [
-    canCloudSync,
-    user,
-    readerRecord,
-    liveRoundId,
-    localProgress.completedDays,
-    localProgress.currentPage,
-    effectiveTotal,
-    labels.auth.readerBadge,
-  ])
+  }, [canCloudSync, user, readerRecord, liveRoundId, localProgress.completedDays, localProgress.currentPage, effectiveTotal, labels.auth.readerBadge])
 
   const pace = calculateReadingPace({
     currentPage: effectiveCurrentPage,

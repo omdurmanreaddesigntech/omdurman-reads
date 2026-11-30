@@ -99,14 +99,21 @@ test('reading challenge page: no back button, iOS cooldown toast, 4 archive roun
     await expect(page.getByRole('heading', { name: challenge.fridayWindow.heading })).toHaveCount(0)
   }
 
-  // Desktop: Weekly Book Info box aligns vertically with the top row of 7-day phase cards.
+  // Phases are labeled by progress (المرحلة 1..7 + %), NOT by days of the week.
+  const stagesGroup = personalPlan.getByRole('group', {
+    name: challenge.paceCalculator.categoriesHeading,
+  })
+  await expect(stagesGroup).toBeVisible()
+  await expect(stagesGroup).not.toContainText(/السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس/)
+
+  // Desktop: Weekly Book Info box aligns vertically with the top row of 7-stage progress cards.
   const bookTop = await personalPlan
     .getByTestId('weekly-book-spotlight')
     .evaluate((el) => el.getBoundingClientRect().top)
-  const saturdayTop = await personalPlan
-    .getByRole('button', { name: /السبت/ })
+  const stageOneTop = await personalPlan
+    .getByRole('button', { name: /المرحلة 1/ })
     .evaluate((el) => el.getBoundingClientRect().top)
-  expect(Math.abs(bookTop - saturdayTop)).toBeLessThanOrEqual(4)
+  expect(Math.abs(bookTop - stageOneTop)).toBeLessThanOrEqual(4)
 
   // 3 tab buttons use concise Arabic labels and contain zero icons.
   await expect(page.locator('#tab-round')).toHaveText('جولة الأسبوع')
@@ -122,8 +129,8 @@ test('reading challenge page: no back button, iOS cooldown toast, 4 archive roun
   const archiveButtons = page.locator(`[aria-label="${challenge.selectPastRoundLabel}"] button`)
   await expect(archiveButtons).toHaveCount(4)
 
-  // Clicking Day 1 opens the iOS-style top CooldownToast and dismisses via close control.
-  await personalPlan.getByRole('button', { name: /السبت/ }).click()
+  // Clicking Phase 1 opens the iOS-style top CooldownToast and dismisses via close control.
+  await personalPlan.getByRole('button', { name: /المرحلة 1/ }).click()
   const toast = page.getByTestId('cooldown-toast')
   await expect(toast).toBeVisible()
   await expect(toast.getByText(challenge.paceCalculator.cooldownSimplePrefix)).toBeVisible()

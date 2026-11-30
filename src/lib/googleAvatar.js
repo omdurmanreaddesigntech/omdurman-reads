@@ -78,14 +78,25 @@ export async function saveOwnerAvatar(photoURL) {
 }
 
 /**
- * Syncs a signed-in reader's Google profile photo into their existing active
- * round leaderboard entry using a strictly non-advancing write (preserves
- * completedDays, currentPage, and lastProgressAt so the 4h cooldown is unaffected).
+ * Syncs a signed-in reader's Google profile photo onto the active round's
+ * public leaderboard (`rounds/{activeRoundId}/progress/{uid}`):
+ * - Existing entry: updates `photoURL` with a strictly non-advancing write
+ *   (preserves completedDays, currentPage, and lastProgressAt so the 4h
+ *   cooldown is unaffected).
+ * - New signed-up reader (`autoRegister === true`): creates an initial 0-page
+ *   public entry (`lastProgressAt: null`, so Phase 1 stays unlocked immediately)
+ *   so other users see their name and Google photo on the leaderboard right away.
  */
-export async function syncReaderProfileToActiveRound({ uid, displayName = '', photoURL = '' } = {}) {
+export async function syncReaderProfileToActiveRound({
+  uid,
+  displayName = '',
+  photoURL = '',
+  autoRegister = false,
+} = {}) {
   const cleanPhotoURL = sanitizeGooglePhotoUrl(photoURL)
   const services = getFirebaseServices()
-  if (!services || !uid || !cleanPhotoURL) return null
+  if (!services || !uid) return null
+  if (!cleanPhotoURL && !autoRegister) return null
 
   const configSnap = await getDoc(doc(services.db, 'challengeConfig', 'current'))
   if (!configSnap.exists()) return null
@@ -99,7 +110,30 @@ export async function syncReaderProfileToActiveRound({ uid, displayName = '', ph
 
   const progressRef = doc(services.db, 'rounds', activeRoundId, 'progress', uid)
   const progressSnap = await getDoc(progressRef)
-  if (!progressSnap.exists()) return null
+
+  const fallbackName = String(displayName ?? '').trim()
+  const safeFallbackName =
+    fallbackName.length >= 2 ? fallbackName.slice(0, 60) : FALLBACK_READER_NAME
+
+  if (!progressSnap.exists()) {
+    if (!autoRegister) return null
+
+    await setDoc(progressRef, {
+      displayName: safeFallbackName,
+      photoURL: cleanPhotoURL,
+      currentPage: 0,
+      completedDays: 0,
+      finished: false,
+      reflection: '',
+      hidden: false,
+      lastProgressAt: null,
+      updatedAt: serverTimestamp(),
+    })
+
+    return { created: true, roundId: activeRoundId, photoURL: cleanPhotoURL }
+  }
+
+  if (!cleanPhotoURL) return null
 
   const existing = progressSnap.data()
   if (existing?.hidden === true) return null
@@ -129,13 +163,7 @@ export async function syncReaderProfileToActiveRound({ uid, displayName = '', ph
   }
 
   const existingName = String(existing?.displayName ?? '').trim()
-  const fallbackName = String(displayName ?? '').trim()
-  const safeName =
-    existingName.length >= 2
-      ? existingName.slice(0, 60)
-      : fallbackName.length >= 2
-        ? fallbackName.slice(0, 60)
-        : FALLBACK_READER_NAME
+  const safeName = existingName.length >= 2 ? existingName.slice(0, 60) : safeFallbackName
 
   await setDoc(progressRef, {
     displayName: safeName,

@@ -63,7 +63,7 @@ export default function WeeklyStageBoard({
             className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4"
           >
             {categories.map((category) => {
-              const dayLabel =
+              const stageLabel =
                 copy.categoryLabels?.[category.index] ?? `${copy.dayPrefix} ${category.dayNumber}`
               const medalTitle = dailyMedals[category.index]?.title ?? ''
               const isCompleted = category.status === 'completed'
@@ -96,7 +96,9 @@ export default function WeeklyStageBoard({
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1.5">
-                    <span className="text-xs font-bold">{dayLabel}</span>
+                    <span className="text-xs font-bold tabular-nums">
+                      {stageLabel} · {category.targetPercent}%
+                    </span>
                     {isCompleted ? (
                       <Icon name="check" className="h-4 w-4 shrink-0" />
                     ) : isClickable ? (

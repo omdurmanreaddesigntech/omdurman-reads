@@ -71,12 +71,12 @@ export default function DailyMedalsShelf({
                     {item.title}
                   </h3>
                   <span
-                    className={`shrink-0 text-[11px] font-bold ${
+                    className={`shrink-0 text-[11px] font-bold tabular-nums ${
                       isUnlocked ? 'text-on-panel-deep/85' : isNext ? 'text-primary' : 'text-muted-ink'
                     }`}
                   >
                     {item.dayLabel}
-                    {daySlot ? ` · ${daySlot.startPage}-${daySlot.endPage}` : ''}
+                    {daySlot ? ` · ${daySlot.targetPercent}%` : ''}
                   </span>
                 </div>
                 <p
@@ -148,11 +148,12 @@ export default function DailyMedalsShelf({
                       {item.title}
                     </h3>
                     <span
-                      className={`shrink-0 text-xs font-bold ${
+                      className={`shrink-0 text-xs font-bold tabular-nums ${
                         isUnlocked ? 'text-on-panel-deep/80' : 'text-primary'
                       }`}
                     >
                       {item.dayLabel}
+                      {daySlot ? ` · ${daySlot.targetPercent}%` : ''}
                     </span>
                   </div>
 

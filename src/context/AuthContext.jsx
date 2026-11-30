@@ -88,6 +88,10 @@ export function AuthProvider({ children }) {
 
         if (nextUser) {
           const photoURL = resolveUserPhotoUrl(nextUser)
+          const userIsEditor = isAuthorizedEditorEmail(
+            nextUser.email,
+            nextUser.emailVerified === true,
+          )
 
           // Profile/avatar sync failures (offline, rules, quota) must never block
           // sign-in itself; the app and leaderboard stay responsive either way.
@@ -98,16 +102,19 @@ export function AuthProvider({ children }) {
             photoURL,
           }).catch(() => {})
 
-          if (photoURL) {
-            syncReaderProfileToActiveRound({
-              uid: nextUser.uid,
-              displayName: nextUser.displayName || '',
-              photoURL,
-            }).catch(() => {})
+          // Every regular signed-in reader is immediately published to the active
+          // round leaderboard with their Google photo so other users see them.
+          // The Book Editor is already displayed at #3 via challengeConfig/ownerAvatar
+          // (so we only update their live row if they already started reading).
+          syncReaderProfileToActiveRound({
+            uid: nextUser.uid,
+            displayName: nextUser.displayName || '',
+            photoURL,
+            autoRegister: !userIsEditor,
+          }).catch(() => {})
 
-            if (isAuthorizedEditorEmail(nextUser.email, nextUser.emailVerified === true)) {
-              saveOwnerAvatar(photoURL).catch(() => {})
-            }
+          if (photoURL && userIsEditor) {
+            saveOwnerAvatar(photoURL).catch(() => {})
           }
         }
       },

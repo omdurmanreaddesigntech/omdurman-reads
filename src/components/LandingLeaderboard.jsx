@@ -155,12 +155,19 @@ export default function LandingLeaderboard() {
       ]
 
   const ownerPhotoURL = ownerAvatarUrl || (isEditor ? currentUserPhoto : '')
+  const ownerHasLiveEntry =
+    useLiveSource &&
+    allLiveEntries.some(
+      (entry) =>
+        (isEditor && user?.uid && entry.id === user.uid) ||
+        Boolean(ownerPhotoURL && entry.photoURL === ownerPhotoURL),
+    )
   const mockEntries = ENABLE_MOCK_LEADERBOARD_FILLERS
-    ? getMockLeaderboardEntries(totalPages, ownerPhotoURL)
+    ? getMockLeaderboardEntries(totalPages, ownerPhotoURL).filter(
+        (entry) => !(ownerHasLiveEntry && entry.isOwnerPreview),
+      )
     : []
-  const entries = isLoading
-    ? []
-    : mergeLiveAndMockLeaderboard(allLiveEntries, mockEntries, MAX_LANDING_READERS)
+  const entries = isLoading ? [] : mergeLiveAndMockLeaderboard(allLiveEntries, mockEntries, MAX_LANDING_READERS)
 
   const isUserInTop10 = Boolean(user?.uid && entries.some((entry) => entry.id === user.uid))
   const rankLookupKey =
