@@ -13,6 +13,11 @@
 #     THEM IN SYNC: adding/renaming a legal page requires a matching rule
 #     here, or that deep link returns 404.
 [[redirects]]
+  from = "/offices"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/offices/*"
   to = "/index.html"
   status = 200

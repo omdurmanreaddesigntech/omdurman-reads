@@ -6,12 +6,9 @@
   "navigation": [
     { "id": "top", "label": "الرئيسية" },
     { "id": "about", "label": "عن المبادرة" },
-    { "id": "vision", "label": "رؤيتنا" },
-    { "id": "what-we-do", "label": "ما نقدمه" },
-    { "id": "offices", "label": "مكاتبنا" },
+    { "id": "offices", "label": "مكاتبنا", "path": "/offices" },
     { "id": "gallery", "label": "المعرض", "path": "/gallery" },
-    { "id": "challenge", "label": "تحدي القراءة", "path": "/challenge" },
-    { "id": "join", "label": "انضم إلينا" }
+    { "id": "challenge", "label": "تحدي القراءة", "path": "/challenge" }
   ],
   "hero": {
     "headline": "أُمدرمان تقرأ",

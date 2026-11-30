@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  getMockLeaderboardEntries,
   getPreviewLandingEntries,
   PREVIEW_CHALLENGE_ROUND,
+  PREVIEW_PAST_ROUNDS,
 } from '../../src/lib/challengePreview'
 import {
   buildRoundId,
   getInitials,
+  mergeLiveAndMockLeaderboard,
   normalizeProgressRecord,
   sortLiveLeaderboard,
   validateBookConfigInput,
@@ -32,11 +35,12 @@ describe('getInitials', () => {
 })
 
 describe('validateBookConfigInput', () => {
-  it('accepts a valid book and returns trimmed values', () => {
+  it('accepts a valid book with optional week/round number and returns trimmed values', () => {
     const result = validateBookConfigInput({
       bookTitle: '  كتاب الاختبار  ',
       bookAuthor: '  مؤلف الاختبار  ',
       totalPages: '170',
+      roundNumber: '4',
     })
 
     expect(result).toEqual({
@@ -46,11 +50,12 @@ describe('validateBookConfigInput', () => {
         bookTitle: 'كتاب الاختبار',
         bookAuthor: 'مؤلف الاختبار',
         totalPages: 170,
+        roundNumber: 4,
       },
     })
   })
 
-  it('allows an empty author but rejects short titles', () => {
+  it('allows omitting roundNumber and allows empty author while rejecting short titles', () => {
     expect(
       validateBookConfigInput({ bookTitle: 'كتاب', bookAuthor: '', totalPages: 10 }).valid,
     ).toBe(true)
@@ -64,7 +69,7 @@ describe('validateBookConfigInput', () => {
     expect(shortTitle.errors.bookTitle).toBeTruthy()
   })
 
-  it('rejects an overlong author and out-of-range or fractional pages', () => {
+  it('rejects overlong author, out-of-range pages, and invalid roundNumber', () => {
     const overlongAuthor = validateBookConfigInput({
       bookTitle: 'كتاب الاختبار',
       bookAuthor: 'ا'.repeat(81),
@@ -81,6 +86,17 @@ describe('validateBookConfigInput', () => {
       })
       expect(result.valid, String(totalPages)).toBe(false)
       expect(result.errors.totalPages).toBeTruthy()
+    }
+
+    for (const roundNumber of [0, 1001, 2.5, 'abc']) {
+      const result = validateBookConfigInput({
+        bookTitle: 'كتاب الاختبار',
+        bookAuthor: '',
+        totalPages: 170,
+        roundNumber,
+      })
+      expect(result.valid, String(roundNumber)).toBe(false)
+      expect(result.errors.roundNumber).toBeTruthy()
     }
   })
 })
@@ -101,15 +117,17 @@ describe('buildRoundId', () => {
 })
 
 describe('normalizeProgressRecord', () => {
-  it('clamps progress and strips email, uid, and other PII', () => {
+  it('anchors progress to completedDays, clamps bounds, and strips email, uid, and other PII', () => {
     const result = normalizeProgressRecord(
       {
         displayName: '  سارة أحمد  ',
         currentPage: 250,
+        completedDays: 7,
         reflection: '  اقتباس قصير  ',
         hidden: true,
         email: 'secret@example.test',
         uid: 'private-uid',
+        lastProgressAt: { toMillis: () => 123000 },
         updatedAt: { toMillis: () => 123456 },
       },
       200,
@@ -118,17 +136,37 @@ describe('normalizeProgressRecord', () => {
     expect(result).toEqual({
       displayName: 'سارة أحمد',
       currentPage: 200,
+      completedDays: 7,
       totalPages: 200,
       progressPercent: 100,
       finished: true,
       reflection: 'اقتباس قصير',
       hidden: true,
+      lastProgressAtMs: 123000,
       updatedAtMs: 123456,
     })
     expect(result).not.toHaveProperty('email')
     expect(result).not.toHaveProperty('uid')
     expect(JSON.stringify(result)).not.toContain('secret@example.test')
     expect(JSON.stringify(result)).not.toContain('private-uid')
+  })
+
+  it('preserves completedDays when the editor changes totalPages mid-week', () => {
+    const afterBookResize = normalizeProgressRecord(
+      {
+        displayName: 'معاذ',
+        currentPage: 60,
+        completedDays: 3,
+        reflection: '',
+        hidden: false,
+      },
+      210,
+    )
+
+    expect(afterBookResize.completedDays).toBe(3)
+    expect(afterBookResize.currentPage).toBe(90)
+    expect(afterBookResize.progressPercent).toBe(43)
+    expect(afterBookResize.finished).toBe(false)
   })
 
   it('handles negative pages, a missing name, and long reflections', () => {
@@ -144,6 +182,7 @@ describe('normalizeProgressRecord', () => {
 
     expect(result.displayName).toBe('قارئ أمدرمان')
     expect(result.currentPage).toBe(0)
+    expect(result.completedDays).toBe(0)
     expect(result.progressPercent).toBe(0)
     expect(result.finished).toBe(false)
     expect(result.hidden).toBe(false)
@@ -152,13 +191,13 @@ describe('normalizeProgressRecord', () => {
   })
 })
 
-describe('sortLiveLeaderboard', () => {
-  it('filters hidden entries, orders by pages then earliest update, and ranks', () => {
+describe('sortLiveLeaderboard and mergeLiveAndMockLeaderboard', () => {
+  it('filters hidden entries, orders by completedDays then pages then earliest update, and ranks', () => {
     const entries = [
-      { displayName: 'بدر', currentPage: 100, updatedAtMs: 2000, hidden: false },
-      { displayName: 'أحمد', currentPage: 100, updatedAtMs: 1000, hidden: false },
-      { displayName: 'مخفي', currentPage: 500, updatedAtMs: 0, hidden: true },
-      { displayName: 'سارة', currentPage: 120, updatedAtMs: 3000, hidden: false },
+      { displayName: 'بدر', completedDays: 3, currentPage: 100, updatedAtMs: 2000, hidden: false },
+      { displayName: 'أحمد', completedDays: 3, currentPage: 100, updatedAtMs: 1000, hidden: false },
+      { displayName: 'مخفي', completedDays: 7, currentPage: 500, updatedAtMs: 0, hidden: true },
+      { displayName: 'سارة', completedDays: 4, currentPage: 120, updatedAtMs: 3000, hidden: false },
     ]
 
     const ranked = sortLiveLeaderboard(entries)
@@ -168,14 +207,66 @@ describe('sortLiveLeaderboard', () => {
     expect(ranked.every((entry) => entry.hidden !== true)).toBe(true)
   })
 
-  it('breaks a full tie with Arabic display-name ordering', () => {
-    const ranked = sortLiveLeaderboard([
-      { displayName: 'بدر', currentPage: 50, updatedAtMs: 1000, hidden: false },
-      { displayName: 'أحمد', currentPage: 50, updatedAtMs: 1000, hidden: false },
-    ])
+  it('ranks a real reader dynamically ahead of tied mock fillers and crowns a Day-7 real finisher #1', () => {
+    const mocks = getMockLeaderboardEntries(170)
 
-    expect(ranked.map((entry) => entry.displayName)).toEqual(['أحمد', 'بدر'])
-    expect(ranked.map((entry) => entry.rank)).toEqual([1, 2])
+    const withNewDay1Reader = mergeLiveAndMockLeaderboard(
+      [
+        {
+          id: 'real-user-1',
+          displayName: 'قارئ جديد',
+          completedDays: 1,
+          currentPage: 25,
+          progressPercent: 15,
+          finished: false,
+          hidden: false,
+          updatedAtMs: 1900000000000,
+        },
+      ],
+      mocks,
+      10,
+    )
+
+    expect(withNewDay1Reader).toHaveLength(10)
+    const day1Entry = withNewDay1Reader.find((entry) => entry.id === 'real-user-1')
+    expect(day1Entry).toBeTruthy()
+    expect(day1Entry.rank).toBeLessThanOrEqual(9)
+
+    const withDay7Finisher = mergeLiveAndMockLeaderboard(
+      [
+        {
+          id: 'real-user-1',
+          displayName: 'قارئ جديد',
+          completedDays: 7,
+          currentPage: 170,
+          progressPercent: 100,
+          finished: true,
+          hidden: false,
+          updatedAtMs: 1900000000000,
+        },
+      ],
+      mocks,
+      10,
+    )
+
+    expect(withDay7Finisher[0].id).toBe('real-user-1')
+    expect(withDay7Finisher[0].rank).toBe(1)
+  })
+
+  it('retires all mock fillers once 10 real readers are present', () => {
+    const mocks = getMockLeaderboardEntries(170)
+    const tenReal = Array.from({ length: 10 }, (_, idx) => ({
+      id: `real-${idx + 1}`,
+      displayName: `قارئ ${idx + 1}`,
+      completedDays: 1,
+      currentPage: 25,
+      hidden: false,
+      updatedAtMs: 1000 + idx,
+    }))
+
+    const merged = mergeLiveAndMockLeaderboard(tenReal, mocks, 10)
+    expect(merged).toHaveLength(10)
+    expect(merged.every((entry) => entry.isMock === false)).toBe(true)
   })
 
   it('returns an empty array for non-array input', () => {
@@ -203,19 +294,31 @@ describe('isAuthorizedEditorEmail', () => {
 })
 
 describe('challengePreview dataset', () => {
-  it('provides exactly 10 ranked preview readers with valid progress bounds', () => {
-    const landingEntries = getPreviewLandingEntries()
+  it('provides exactly 10 ranked mock readers scaled dynamically to any book page count', () => {
+    const landingEntries = getPreviewLandingEntries(210)
 
     expect(landingEntries).toHaveLength(10)
     expect(PREVIEW_CHALLENGE_ROUND.entries).toHaveLength(10)
     expect(landingEntries.map((entry) => entry.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    expect(landingEntries[0].finished).toBe(true)
-    expect(landingEntries[0].progressPercent).toBe(100)
-    expect(landingEntries[9].progressPercent).toBeGreaterThan(0)
-    expect(landingEntries[9].progressPercent).toBeLessThan(100)
+    expect(landingEntries[0].totalPages).toBe(210)
+    expect(landingEntries[0].completedDays).toBe(6)
+    expect(landingEntries[9].completedDays).toBe(1)
 
     for (let i = 1; i < landingEntries.length; i += 1) {
-      expect(landingEntries[i - 1].currentPage).toBeGreaterThanOrEqual(landingEntries[i].currentPage)
+      expect(landingEntries[i - 1].completedDays).toBeGreaterThanOrEqual(
+        landingEntries[i].completedDays,
+      )
+      expect(landingEntries[i - 1].currentPage).toBeGreaterThanOrEqual(
+        landingEntries[i].currentPage,
+      )
+    }
+  })
+
+  it('provides 4 mock archived past rounds for the archive tab', () => {
+    expect(PREVIEW_PAST_ROUNDS).toHaveLength(4)
+    for (const round of PREVIEW_PAST_ROUNDS) {
+      expect(round.book.title).toBeTruthy()
+      expect(round.entries.length).toBeGreaterThanOrEqual(5)
     }
   })
 })

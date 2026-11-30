@@ -69,7 +69,7 @@ export default function OfficeDetail() {
             {detailLabels.notFoundBody}
           </p>
           <Link
-            to="/#offices"
+            to="/offices"
             className="btn-secondary mt-8"
           >
             {detailLabels.browseOffices}
@@ -87,7 +87,7 @@ export default function OfficeDetail() {
     <section className="section-dvh pt-16">
       <div className="container-page flex flex-col justify-center py-section">
         <Link
-          to="/#offices"
+          to="/offices"
           className="inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-ink transition-colors hover:text-primary"
         >
           <Icon name="chevron" className="h-4 w-4 rotate-180 rtl:rotate-0" />

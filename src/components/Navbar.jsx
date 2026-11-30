@@ -61,10 +61,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/useAuth'
 import initiative from '../data/initiative.json'
 import AuthButton from './AuthButton'
 import BrandLogo from './BrandLogo'
-import JoinButton from './JoinButton'
 import ThemeToggle from './ThemeToggle'
 
 const navigation = initiative.navigation
@@ -76,6 +76,7 @@ function targetHref(item) {
 }
 
 export default function Navbar() {
+  const { user, loading } = useAuth()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const [activeId, setActiveId] = useState('top')
@@ -244,6 +245,13 @@ export default function Navbar() {
           <ThemeToggle />
         </div>
 
+        {/* Mobile centered Sign-In trigger (shown between Logo and Hamburger when signed out) */}
+        {!loading && !user && (
+          <div className="flex flex-1 justify-center lg:hidden">
+            <AuthButton compact showError={false} />
+          </div>
+        )}
+
         {/* Mobile menu toggle */}
         <button
           type="button"
@@ -297,44 +305,23 @@ export default function Navbar() {
       >
           <ul className="mx-auto max-w-6xl space-y-1 px-6 py-2 text-center">
             {navigation.map((item) => (
-              <li
-                key={item.id}
-                /* The join CTA shows on mobile and tablet only: this panel
-                 * is lg:hidden, so the item disappears with the whole menu
-                 * on desktop (owner request 2026-08-15). */
-              >
-                {item.id === 'join' ? (
-                  /* Join is a primary button, not a scroll link: it opens
-                   * the WhatsApp community once the official URL is
-                   * configured in site.js (JoinButton handles the pending
-                   * placeholder). */
-                  <JoinButton
-                    label={item.label}
-                    onClick={closeMenu}
-                    className="btn-primary w-full"
-                  />
-                ) : (
-                  <Link
-                    to={targetHref(item)}
-                    onClick={closeMenu}
-                    aria-current={shownActiveId === item.id ? 'true' : undefined}
-                    className={`block rounded-card px-3 py-1.5 text-base font-medium transition-colors hover:bg-muted-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                      shownActiveId === item.id ? 'text-primary' : 'text-foreground'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                )}
+              <li key={item.id}>
+                <Link
+                  to={targetHref(item)}
+                  onClick={closeMenu}
+                  aria-current={shownActiveId === item.id ? 'true' : undefined}
+                  className={`block rounded-card px-3 py-1.5 text-base font-medium transition-colors hover:bg-muted-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    shownActiveId === item.id ? 'text-primary' : 'text-foreground'
+                  }`}
+                >
+                  {item.label}
+                </Link>
               </li>
             ))}
           </ul>
-          {/* Bottom bar: the theme toggle (moved off the mobile bar into
-           * the panel per owner request 2026-08-14) sits centered below the
-           * nav items with minimal vertical space (no divider line - owner
-           * request 2026-08-14). The panel itself is bg-background, so the
-           * toggle's own hover/focus surfaces adapt to both themes. */}
+          {/* Bottom bar: signed-in user chip + theme toggle (guests already see Sign-In in the top bar). */}
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-6 pb-3 pt-1">
-            <AuthButton fullWidth onAction={closeMenu} />
+            {user && <AuthButton fullWidth onAction={closeMenu} />}
             <ThemeToggle />
           </div>
       </div>

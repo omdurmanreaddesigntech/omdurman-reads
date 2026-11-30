@@ -4,46 +4,60 @@ rules_version = '2';
 // Assumed Data Model — Omdurman Reads ("أمدرمان تقرأ")
 // ===============================================================
 //
-// Firebase Spark plan (no Cloud Functions). All authorization and
-// schema invariants are enforced directly in Cloud Firestore Rules.
+// Firebase Spark plan (no Cloud Functions). All authorization, 7-day
+// stage progression, server-side 4-hour honesty cooldown, and schema
+// invariants are enforced directly in Cloud Firestore Rules.
 //
 // 1. Collection: challengeConfig
 //    Document ID: 'current' (singleton; all other docIds denied)
-//    Access: Public read; write (create/update) by single verified Book Editor only; delete denied.
-//    Fields (all required, no extraneous keys allowed):
-//      - activeRoundId: string (3..80 chars, non-blank) - Active round document ID under /rounds
-//      - roundNumber:   int (1..1000)                  - Sequential round number
+//    Access: Public read; write (create/update) by single verified Book Editor
+//            only on ANY day of the week (supports in-place updates of bookTitle,
+//            bookAuthor, totalPages, and roundNumber while keeping activeRoundId
+//            unchanged so existing reader progress stays intact, as well as
+//            starting new rounds); delete denied.
+//    Fields (all 7 required, no extraneous keys allowed):
+//      - activeRoundId: string (3..80 chars, non-blank)  - Active round document ID under /rounds
+//      - roundNumber:   int (1..1000)                    - Sequential round number
 //      - bookTitle:     string (2..120 chars, non-blank) - Weekly book title
-//      - bookAuthor:    string (0..80 chars)           - Weekly book author (empty string allowed)
-//      - totalPages:    int (10..2000)                 - Total pages in the weekly book
-//      - updatedAt:     timestamp (== request.time)    - Server timestamp of last update
-//      - updatedByUid:  string (== request.auth.uid)   - UID of the editor who updated config
+//      - bookAuthor:    string (0..80 chars)             - Weekly book author (empty string allowed)
+//      - totalPages:    int (10..2000)                   - Total pages in the weekly book
+//      - updatedAt:     timestamp (== request.time)      - Server timestamp of last update
+//      - updatedByUid:  string (== request.auth.uid)     - UID of the editor who updated config
 //
 // 2. Collection: rounds/{roundId}/progress
 //    Document ID: {uid} (Firebase Auth UID of the reader)
 //    Access: Public read/list ONLY where hidden == false (Top-10 leaderboard);
 //            owner and Book Editor can inspect even when hidden == true.
-//            Owner can create/update ONLY on the active round while hidden == false.
-//            Book Editor can moderate (update ONLY hidden + updatedAt) on active or past rounds,
-//            and is the only actor allowed to delete entries (prevents moderation evasion).
-//    PII Rule: MUST NEVER contain email or any PII (strictly enforced by exact allowed keys).
-//    Fields (all required, no extraneous keys allowed):
-//      - displayName: string (2..60 chars, non-blank)  - Public reader display name / nickname
-//      - currentPage: int (0..challengeConfig.totalPages) - Current page reached
-//      - finished:    bool (== currentPage >= totalPages) - Derived completion flag
-//      - reflection:  string (0..240 chars)            - Optional short quote/reflection
-//      - hidden:      bool (false on reader create/update; toggled by editor moderation)
-//      - updatedAt:   timestamp (== request.time)      - Server timestamp of last update
+//            Owner can create/update ONLY on the active round while hidden == false,
+//            advancing at most 1 of the 7 balanced daily stages per progress action
+//            with a server-enforced 4-hour honesty cooldown (`lastProgressAt`).
+//            Non-advancing edits (e.g., displayName/reflection) do not require
+//            waiting 4 hours and cannot tamper with `lastProgressAt`.
+//            Book Editor can moderate (update ONLY hidden + updatedAt) on active
+//            or past rounds (supporting both new 8-key and legacy 6-key docs), and
+//            is the only actor allowed to delete entries (blocks moderation and
+//            cooldown evasion).
+//    PII Rule: MUST NEVER contain email, uid, or any PII (strictly enforced by exact allowed keys).
+//    Fields (all 8 required on reader writes, no extraneous keys allowed):
+//      - displayName:    string (2..60 chars, non-blank)            - Public reader display name / nickname
+//      - currentPage:    int (0..challengeConfig.totalPages)        - Current page reached
+//      - completedDays:  int (0..7)                                 - Completed 7-day reading stages
+//      - finished:       bool (== completedDays >= 7 || currentPage >= totalPages) - Derived completion flag
+//      - reflection:     string (0..240 chars)                      - Optional short quote/reflection
+//      - hidden:         bool (false on reader create/update; toggled by editor moderation)
+//      - lastProgressAt: timestamp or null (null ONLY when completedDays == 0 && currentPage == 0;
+//                        otherwise timestamp == request.time when advancing, unchanged when not advancing)
+//      - updatedAt:      timestamp (== request.time)                - Server timestamp of last update
 //
 // 3. Collection: userProfiles
 //    Document ID: {uid} (Firebase Auth UID of the user)
 //    Access: Strictly private PII (contains email). Readable ONLY by owner or Book Editor.
 //            Create/update/delete by owner only. NEVER publicly readable or readable by other users.
-//    Fields (all required, no extraneous keys allowed):
+//    Fields (all 4 required, no extraneous keys allowed):
 //      - email:       string (3..254 chars, == request.auth.token.email) - Authenticated email
-//      - displayName: string (0..80 chars)             - User display name
+//      - displayName: string (0..80 chars)                               - User display name
 //      - createdAt:   timestamp (immutable; == request.time on create, unchanged on update)
-//      - lastSeenAt:  timestamp (== request.time)      - Server timestamp of last activity
+//      - lastSeenAt:  timestamp (== request.time)                        - Server timestamp of last activity
 //
 // 4. All other paths (including /rounds/{roundId} parent docs and unknown collections):
 //    Explicitly denied by catch-all match /{document=**}.
@@ -101,6 +115,48 @@ service cloud.firestore {
       return value is string && value.size() <= maxLen;
     }
 
+    // Balanced 7-day page split matching JS integer partitioning:
+    // floor(totalPages / 7) per stage, plus +1 page to the first (totalPages % 7) stages.
+    // Uses math.floor((totalPages - rem) / 7) so the quotient is guaranteed to be an
+    // exact integer regardless of float vs. integer division semantics.
+    function stageEndPage(stage, totalPages) {
+      let rem = totalPages % 7;
+      let base = math.floor((totalPages - rem) / 7);
+      return stage <= 0 ? 0 :
+        (stage >= 7 ? totalPages : base * stage + (stage < rem ? stage : rem));
+    }
+
+    // Backward-compatibility helper for legacy 6-key progress documents
+    // that do not yet have `completedDays` / `lastProgressAt`.
+    function inferCompletedDays(page, totalPages) {
+      return page >= stageEndPage(7, totalPages) ? 7 :
+        (page >= stageEndPage(6, totalPages) ? 6 :
+        (page >= stageEndPage(5, totalPages) ? 5 :
+        (page >= stageEndPage(4, totalPages) ? 4 :
+        (page >= stageEndPage(3, totalPages) ? 3 :
+        (page >= stageEndPage(2, totalPages) ? 2 :
+        (page >= stageEndPage(1, totalPages) ? 1 : 0))))));
+    }
+
+    // Server-side 4-hour honesty cooldown between progress-advancing writes.
+    function cooldownElapsed(oldData, oldDays, oldPage) {
+      return (('lastProgressAt' in oldData) && oldData.lastProgressAt is timestamp)
+        ? request.time >= oldData.lastProgressAt + duration.value(4, 'h')
+        : ((!('lastProgressAt' in oldData) && (oldDays > 0 || oldPage > 0) && ('updatedAt' in oldData) && oldData.updatedAt is timestamp)
+            ? request.time >= oldData.updatedAt + duration.value(4, 'h')
+            : true);
+    }
+
+    // Ensures non-advancing edits (displayName / reflection / same stage) cannot
+    // clear or backdate `lastProgressAt` (or strip the legacy `updatedAt` anchor).
+    function isValidNonAdvancingProgress(newData, oldData, oldDays, oldPage) {
+      return ('lastProgressAt' in oldData)
+        ? newData.lastProgressAt == oldData.lastProgressAt
+        : ((oldDays > 0 || oldPage > 0)
+            ? (('updatedAt' in oldData) && oldData.updatedAt is timestamp && newData.lastProgressAt == oldData.updatedAt)
+            : newData.lastProgressAt == null);
+    }
+
     // ===============================================================
     // Domain Validators (called in BOTH create and update rules)
     // ===============================================================
@@ -136,9 +192,11 @@ service cloud.firestore {
       let allowedKeys = [
         'displayName',
         'currentPage',
+        'completedDays',
         'finished',
         'reflection',
         'hidden',
+        'lastProgressAt',
         'updatedAt'
       ];
       return hasExactFields(data, allowedKeys) &&
@@ -146,10 +204,17 @@ service cloud.firestore {
         data.currentPage is int &&
         data.currentPage >= 0 &&
         data.currentPage <= totalPages &&
+        data.completedDays is int &&
+        data.completedDays >= 0 &&
+        data.completedDays <= 7 &&
         data.finished is bool &&
-        data.finished == (data.currentPage >= totalPages) &&
+        data.finished == (data.completedDays >= 7 || data.currentPage >= totalPages) &&
         validStringMaxLength(data.reflection, 240) &&
         data.hidden is bool &&
+        (
+          (data.completedDays == 0 && data.currentPage == 0 && data.lastProgressAt == null) ||
+          ((data.completedDays > 0 || data.currentPage > 0) && data.lastProgressAt is timestamp)
+        ) &&
         data.updatedAt is timestamp &&
         data.updatedAt == request.time;
     }
@@ -165,17 +230,76 @@ service cloud.firestore {
         isValidProgressData(data, config.totalPages);
     }
 
-    function isValidProgressForActiveRound(roundId, data) {
+    function isValidProgressCreateWithConfig(roundId, newData, config) {
+      let validBase = isValidProgressWithConfig(roundId, newData, config);
+      let totalPages = validBase ? config.totalPages : 10;
+      return validBase &&
+        newData.completedDays <= 1 &&
+        newData.currentPage <= stageEndPage(1, totalPages) &&
+        (
+          (newData.completedDays > 0 || newData.currentPage > 0)
+            ? (newData.lastProgressAt is timestamp && newData.lastProgressAt == request.time)
+            : newData.lastProgressAt == null
+        );
+    }
+
+    function isValidProgressUpdateWithConfig(roundId, newData, oldData, config) {
+      let validBase = isValidProgressWithConfig(roundId, newData, config);
+      let totalPages = validBase ? config.totalPages : 10;
+      let oldPage = ('currentPage' in oldData && oldData.currentPage is int)
+        ? oldData.currentPage
+        : 0;
+      let effectiveOldPage = oldPage > totalPages ? totalPages : oldPage;
+      let oldDays = ('completedDays' in oldData && oldData.completedDays is int)
+        ? oldData.completedDays
+        : inferCompletedDays(oldPage, totalPages);
+      let isAdvancing = (newData.completedDays > oldDays) ||
+        (newData.currentPage > effectiveOldPage);
+      let maxAllowedStage = oldDays >= 7 ? 7 : oldDays + 1;
+      return validBase && (
+        isAdvancing
+          ? (
+              newData.completedDays <= maxAllowedStage &&
+              newData.currentPage <= stageEndPage(maxAllowedStage, totalPages) &&
+              cooldownElapsed(oldData, oldDays, oldPage) &&
+              newData.lastProgressAt is timestamp &&
+              newData.lastProgressAt == request.time
+            )
+          : isValidNonAdvancingProgress(newData, oldData, oldDays, oldPage)
+      );
+    }
+
+    function isValidProgressCreateForActiveRound(roundId, newData) {
       return exists(/databases/$(database)/documents/challengeConfig/current) &&
-        isValidProgressWithConfig(
+        isValidProgressCreateWithConfig(
           roundId,
-          data,
+          newData,
+          get(/databases/$(database)/documents/challengeConfig/current).data
+        );
+    }
+
+    function isValidProgressUpdateForActiveRound(roundId, newData, oldData) {
+      return exists(/databases/$(database)/documents/challengeConfig/current) &&
+        isValidProgressUpdateWithConfig(
+          roundId,
+          newData,
+          oldData,
           get(/databases/$(database)/documents/challengeConfig/current).data
         );
     }
 
     function isValidProgressModeration(newData, oldData) {
-      let allowedKeys = [
+      let newSchemaKeys = [
+        'displayName',
+        'currentPage',
+        'completedDays',
+        'finished',
+        'reflection',
+        'hidden',
+        'lastProgressAt',
+        'updatedAt'
+      ];
+      let legacySchemaKeys = [
         'displayName',
         'currentPage',
         'finished',
@@ -183,7 +307,7 @@ service cloud.firestore {
         'hidden',
         'updatedAt'
       ];
-      return hasExactFields(newData, allowedKeys) &&
+      return (hasExactFields(newData, newSchemaKeys) || hasExactFields(newData, legacySchemaKeys)) &&
         newData.diff(oldData).affectedKeys().hasOnly(['hidden', 'updatedAt']) &&
         newData.hidden is bool &&
         newData.updatedAt is timestamp &&
@@ -209,7 +333,8 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // Active weekly book & round configuration (singleton document: 'current')
+    // Active weekly book & round configuration (singleton document: 'current').
+    // Editable by the verified Book Editor on ANY day of the week (in-place or new round).
     match /challengeConfig/{docId} {
       allow read: if docId == 'current';
       allow create: if docId == 'current' &&
@@ -238,23 +363,24 @@ service cloud.firestore {
       allow create: if isOwner(uid) &&
         ('hidden' in request.resource.data) &&
         request.resource.data.hidden == false &&
-        isValidProgressForActiveRound(roundId, request.resource.data);
+        isValidProgressCreateForActiveRound(roundId, request.resource.data);
 
       allow update: if (
-          // Owner path: only on active round and only while not moderated/hidden
+          // Owner path: active round only, not moderated/hidden, max +1 stage with 4h cooldown
           isOwner(uid) &&
           ('hidden' in resource.data) &&
           resource.data.hidden == false &&
           ('hidden' in request.resource.data) &&
           request.resource.data.hidden == false &&
-          isValidProgressForActiveRound(roundId, request.resource.data)
+          isValidProgressUpdateForActiveRound(roundId, request.resource.data, resource.data)
         ) || (
-          // Editor moderation path: toggle hidden + server timestamp only (active or archived rounds)
+          // Editor moderation path: toggle hidden + server timestamp only (active or archived rounds,
+          // compatible with both 8-key and legacy 6-key entries)
           isBookEditor() &&
           isValidProgressModeration(request.resource.data, resource.data)
         );
 
-      // Only the editor can delete entries (blocks moderated readers from deleting & recreating)
+      // Only the editor can delete entries (blocks moderated readers and cooldown evasion)
       allow delete: if isBookEditor();
     }
 

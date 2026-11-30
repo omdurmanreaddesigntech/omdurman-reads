@@ -120,6 +120,30 @@ const icons = {
       <path d="M18 6L6 18" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
+  medal: (
+    <>
+      <circle cx="12" cy="14" r="5" />
+      <path d="M9 9L6 3h5l1 3 1-3h5l-3 6" />
+      <path d="M12 12v2.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  spark: (
+    <>
+      <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" />
+    </>
+  ),
 }
 
 export default function Icon({ name = 'book', className }) {

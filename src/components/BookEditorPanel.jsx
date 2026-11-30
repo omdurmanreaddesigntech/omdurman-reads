@@ -2,37 +2,40 @@
  * BookEditorPanel
  *
  * Purpose:
- * Restricted editor panel rendered on `/challenge` exclusively for the single
- * authorized Social Media Office email to update the active Weekly Book
- * (title, optional author, total pages), start a new Weekly Round, and
- * moderate (hide/restore) reader entries in the live leaderboard.
+ * Restricted editor panel conditionally rendered on `/challenge` exclusively
+ * for the single authorized Editor email on any day of the week to edit the
+ * active Weekly Book (title, optional author, total pages, and week/round
+ * number) while keeping all readers' progress & medals completely preserved,
+ * plus optional confirmation-gated fresh round creation and entry moderation.
  *
- * Why it exists:
- * Lets the initiative's Social Media Office rotate the Weekly Book and keep
- * the public Top-10 leaderboard clean without touching code or deploying,
- * while Cloud Firestore Security Rules enforce the single-email authorization
- * strictly server-side.
+ * Reused In:
+ * ChallengePage.jsx (lazy-loaded strictly when `isEditor === true`)
  *
- * Used by:
- * ChallengePage.jsx
+ * Key Props:
+ * `bookConfig` (Firestore challengeConfig/current document)
  */
 import { useEffect, useId, useState } from 'react'
 import { useAuth } from '../context/useAuth'
 import challengeCopy from '../data/challenge.json'
 import {
   getInitials,
+  normalizeProgressRecord,
   saveActiveBookConfig,
   setReaderHiddenStatus,
   subscribeRoundModerationEntries,
   validateBookConfigInput,
 } from '../lib/challengeStore'
+import { buildPageCategories, TOTAL_READING_DAYS } from '../lib/readingPace'
 import Icon from './icons'
 
-function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
+function BookEditorForm({ bookConfig, user, copy, pageUnit, dayLabels }) {
   const [bookTitle, setBookTitle] = useState(() => bookConfig?.bookTitle ?? '')
   const [bookAuthor, setBookAuthor] = useState(() => bookConfig?.bookAuthor ?? '')
   const [totalPages, setTotalPages] = useState(() =>
-    bookConfig?.totalPages ? String(bookConfig.totalPages) : '180',
+    bookConfig?.totalPages ? String(bookConfig.totalPages) : '170',
+  )
+  const [roundNumber, setRoundNumber] = useState(() =>
+    bookConfig?.roundNumber ? String(bookConfig.roundNumber) : '1',
   )
   const [fieldErrors, setFieldErrors] = useState({})
   const [savingMode, setSavingMode] = useState(null)
@@ -43,16 +46,25 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
   const titleId = useId()
   const authorId = useId()
   const pagesId = useId()
+  const roundId = useId()
+
+  const parsedPreviewPages = Number.parseInt(totalPages, 10)
+  const splitPreview =
+    Number.isInteger(parsedPreviewPages) && parsedPreviewPages >= 10 && parsedPreviewPages <= 2000
+      ? buildPageCategories(parsedPreviewPages, 0, 0)
+      : []
 
   const handleSave = async (startNewRound) => {
     setStatusMessage('')
     setErrorMessage('')
 
     const parsedPages = Number.parseInt(totalPages, 10)
+    const parsedRound = Number.parseInt(roundNumber, 10)
     const validation = validateBookConfigInput({
       bookTitle,
       bookAuthor,
       totalPages: parsedPages,
+      roundNumber: parsedRound,
     })
 
     if (!validation.valid) {
@@ -68,6 +80,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
         bookTitle: validation.normalized.bookTitle,
         bookAuthor: validation.normalized.bookAuthor,
         totalPages: validation.normalized.totalPages,
+        roundNumber: validation.normalized.roundNumber,
         startNewRound,
         currentConfig: bookConfig,
         editorUid: user.uid,
@@ -100,8 +113,12 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
       noValidate
       className="mt-5 space-y-4"
     >
+      <p className="rounded-card border border-border-soft bg-muted-surface/70 px-4 py-2.5 text-xs leading-relaxed text-muted-ink">
+        {copy.preserveNote}
+      </p>
+
       <div className="grid gap-4 md:grid-cols-12">
-        <div className="md:col-span-5">
+        <div className="md:col-span-4">
           <label htmlFor={titleId} className="block text-sm font-bold text-foreground">
             {copy.bookTitleLabel}
           </label>
@@ -116,7 +133,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
             }}
             placeholder={copy.bookTitlePlaceholder}
             aria-invalid={Boolean(fieldErrors.bookTitle)}
-            className="mt-2 w-full min-h-11 rounded-card border border-border-soft bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-2 min-h-11 w-full rounded-card border border-border-soft bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           {fieldErrors.bookTitle && (
             <p role="alert" className="mt-1.5 text-xs font-bold text-primary">
@@ -140,7 +157,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
             }}
             placeholder={copy.bookAuthorPlaceholder}
             aria-invalid={Boolean(fieldErrors.bookAuthor)}
-            className="mt-2 w-full min-h-11 rounded-card border border-border-soft bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-2 min-h-11 w-full rounded-card border border-border-soft bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           {fieldErrors.bookAuthor && (
             <p role="alert" className="mt-1.5 text-xs font-bold text-primary">
@@ -149,7 +166,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
           )}
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-2">
           <label htmlFor={pagesId} className="block text-sm font-bold text-foreground">
             {copy.totalPagesLabel}
           </label>
@@ -165,7 +182,7 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
               setStatusMessage('')
             }}
             aria-invalid={Boolean(fieldErrors.totalPages)}
-            className="mt-2 w-full min-h-11 rounded-card border border-border-soft bg-background px-4 py-2.5 text-center text-sm font-bold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-2 min-h-11 w-full rounded-card border border-border-soft bg-background px-3 py-2.5 text-center text-sm font-bold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           {fieldErrors.totalPages && (
             <p role="alert" className="mt-1.5 text-xs font-bold text-primary">
@@ -173,7 +190,54 @@ function BookEditorForm({ bookConfig, user, copy, pageUnit }) {
             </p>
           )}
         </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor={roundId} className="block text-sm font-bold text-foreground">
+            {copy.roundNumberLabel}
+          </label>
+          <input
+            id={roundId}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={1000}
+            value={roundNumber}
+            onChange={(event) => {
+              setRoundNumber(event.target.value)
+              setStatusMessage('')
+            }}
+            aria-invalid={Boolean(fieldErrors.roundNumber)}
+            className="mt-2 min-h-11 w-full rounded-card border border-border-soft bg-background px-3 py-2.5 text-center text-sm font-bold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          />
+          {fieldErrors.roundNumber && (
+            <p role="alert" className="mt-1.5 text-xs font-bold text-primary">
+              {fieldErrors.roundNumber}
+            </p>
+          )}
+        </div>
       </div>
+
+      {/* Live 7-Day Balanced Page Split Preview */}
+      {splitPreview.length > 0 && (
+        <div className="rounded-card border border-border-soft bg-muted-surface/50 p-3.5">
+          <p className="text-xs font-bold text-heading">{copy.splitPreviewHeading}</p>
+          <ul className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            {splitPreview.map((slot) => (
+              <li
+                key={slot.id}
+                className="rounded-card border border-border-soft bg-background/70 px-2.5 py-2 text-center"
+              >
+                <span className="block text-xs font-bold text-primary">
+                  {dayLabels[slot.index] ?? slot.dayNumber}
+                </span>
+                <span className="mt-0.5 block text-xs tabular-nums text-muted-ink">
+                  {slot.startPage}-{slot.endPage}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <button
@@ -273,7 +337,7 @@ export default function BookEditorPanel({ bookConfig }) {
 
   if (!isEditor || !user) return null
 
-  const formKey = `${activeRoundId || 'new'}-${bookConfig?.bookTitle ?? ''}-${bookConfig?.bookAuthor ?? ''}-${totalPages}`
+  const formKey = `${activeRoundId || 'new'}-${bookConfig?.roundNumber ?? 1}-${bookConfig?.bookTitle ?? ''}-${bookConfig?.bookAuthor ?? ''}-${totalPages}`
 
   const handleToggleHidden = async (entry) => {
     setModerationError('')
@@ -316,6 +380,7 @@ export default function BookEditorPanel({ bookConfig }) {
         user={user}
         copy={copy}
         pageUnit={challengeCopy.pageUnit}
+        dayLabels={challengeCopy.paceCalculator.categoryLabels}
       />
 
       {activeRoundId && (
@@ -335,45 +400,50 @@ export default function BookEditorPanel({ bookConfig }) {
             <p className="mt-3 text-xs text-muted-ink">{copy.noEntries}</p>
           ) : (
             <ul className="mt-4 space-y-2.5">
-              {entries.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-soft bg-muted-surface/60 px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-card text-xs font-bold text-primary"
-                    >
-                      {getInitials(entry.displayName)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-bold text-foreground">
-                          {entry.displayName}
-                        </span>
-                        {entry.hidden && (
-                          <span className="rounded-pill border border-border-soft bg-background px-2 py-0.5 text-xs font-bold text-muted-ink">
-                            {copy.hiddenBadge}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs tabular-nums text-muted-ink">
-                        {entry.currentPage} / {totalPages} {challengeCopy.pageUnit}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={busyUid === entry.id}
-                    onClick={() => handleToggleHidden(entry)}
-                    className="min-h-11 rounded-pill border border-border-soft bg-card px-4 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-accent/60 hover:text-primary disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              {entries.map((entry) => {
+                const normalized = normalizeProgressRecord(entry, totalPages)
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-soft bg-muted-surface/60 px-4 py-3"
                   >
-                    {entry.hidden ? copy.restoreButton : copy.hideButton}
-                  </button>
-                </li>
-              ))}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-card text-xs font-bold text-primary"
+                      >
+                        {getInitials(normalized.displayName)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-bold text-foreground">
+                            {normalized.displayName}
+                          </span>
+                          {entry.hidden && (
+                            <span className="rounded-pill border border-border-soft bg-background px-2 py-0.5 text-xs font-bold text-muted-ink">
+                              {copy.hiddenBadge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs tabular-nums text-muted-ink">
+                          {normalized.completedDays}/{TOTAL_READING_DAYS}{' '}
+                          {challengeCopy.landingLeaderboard.daysUnit} · {normalized.currentPage} /{' '}
+                          {totalPages} {challengeCopy.pageUnit}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busyUid === entry.id}
+                      onClick={() => handleToggleHidden(entry)}
+                      className="min-h-11 rounded-pill border border-border-soft bg-card px-4 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-accent/60 hover:text-primary disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {entry.hidden ? copy.restoreButton : copy.hideButton}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

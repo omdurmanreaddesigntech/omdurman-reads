@@ -65,11 +65,8 @@ export default function Hero() {
         <p className="mt-3 max-w-2xl text-lead text-muted-ink sm:mt-6">{initiative.hero.description}</p>
         <p className="mt-4 text-sm font-bold text-primary">{initiative.tagline}</p>
 
-        {/* Core areas: the three things the initiative does, straight from
-         * data. Decorative icons carry no meaning beyond the visible labels.
-         * Mobile = one chip per row, centered (owner request 2026-08-15);
-         * sm+ = one wrapping flex row. */}
-        <ul className="mt-8 grid grid-cols-1 justify-items-center gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
+        {/* Core areas: hidden on mobile (<sm) for a clean mobile hero, kept on sm+. */}
+        <ul className="mt-8 hidden flex-wrap items-center justify-center gap-4 sm:flex">
           {heroAreas.map((area) => (
             <li
               key={area.id}
@@ -81,20 +78,20 @@ export default function Hero() {
           ))}
         </ul>
 
-        {/* Join CTA + live Weekly Reading Challenge teaser linking to /challenge */}
+        {/* Mobile places Challenges CTA before Join Us; sm+ keeps original desktop order. */}
         <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-          <JoinButton
-            label={initiative.hero.ctaLabel}
-            className="btn-primary w-full sm:w-auto"
-          />
           <Link
             to="/challenge"
-            className="btn-secondary w-full text-sm sm:w-auto sm:text-base"
+            className="btn-secondary order-1 w-full text-sm sm:order-2 sm:w-auto sm:text-base"
           >
             <Icon name="trophy" className="h-4 w-4 shrink-0" />
             <span>{initiative.hero.challengeTeaserLabel}</span>
             <Icon name="chevron" className="h-4 w-4 shrink-0 rotate-180" />
           </Link>
+          <JoinButton
+            label={initiative.hero.ctaLabel}
+            className="btn-primary order-2 w-full sm:order-1 sm:w-auto"
+          />
         </div>
       </div>
     </section>

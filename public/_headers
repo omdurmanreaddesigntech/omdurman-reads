@@ -36,5 +36,5 @@
 # SPA shell (the only mutable responses): never stale so a redeploy is
 # visible immediately. /assets/* hashed files above stay immutable. These
 # paths mirror the 200-rules in netlify.toml (offices/*, legal pages).
-/, /index.html, /offices/*, /gallery, /challenge, /privacy, /terms, /ip, /legal
+/, /index.html, /offices, /offices/*, /gallery, /challenge, /privacy, /terms, /ip, /legal
   Cache-Control: public, max-age=0, must-revalidate

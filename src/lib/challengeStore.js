@@ -1,28 +1,27 @@
 /**
  * Reading Challenge domain helpers and Firestore operations.
  *
- * Purpose:
- * Owns display initials, weekly book validation, round IDs, public progress
- * normalization, leaderboard ordering, and the exact Firestore reads/writes
- * used by the live challenge.
+ * Purpose: Owns initials, weekly book & week-number validation, round IDs,
+ * 7-day anchored progress normalization, live+mock leaderboard merging, and
+ * the exact Firestore reads/writes locked in sync with `firestore.rules`.
  *
- * Why it exists:
- * Firestore rules enforce a strict schema with zero PII and no extraneous
- * keys. Keeping normalization and payload construction here makes that
- * contract testable without a live database and stops the reader form, the
- * editor panel, and the leaderboard from drifting apart.
- *
- * Used by:
- * src/context/AuthContext.jsx, the challenge UI,
- * tests/unit/challengeStore.test.js
+ * Reused In: AuthContext.jsx, LandingLeaderboard.jsx, ChallengePage.jsx,
+ * ReadingPaceCard.jsx, BookEditorPanel.jsx, FridayCheckInCard.jsx
  */
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import {
+  collection, doc, getCountFromServer, getDoc, limit, onSnapshot, orderBy, query,
+  serverTimestamp, setDoc, updateDoc, where,
+} from 'firebase/firestore'
 import { getFirebaseServices } from './firebase'
+import {
+  getStageEndPage, inferCompletedDaysFromPage, resolveAnchoredProgress, TOTAL_READING_DAYS,
+} from './readingPace'
 
 const FALLBACK_INITIAL = 'ق'
 const FALLBACK_READER_NAME = 'قارئ أمدرمان'
 const MAX_REFLECTION_LENGTH = 240
 const MAX_DISPLAY_NAME_LENGTH = 60
+const MAX_LEADERBOARD_FETCH = 50
 const noop = () => {}
 
 function toSafeInt(value, fallback = 0) {
@@ -50,13 +49,27 @@ function safeDisplayName(value) {
 
 function toPublicProgress(raw) {
   const source = raw && typeof raw === 'object' ? raw : {}
+  const updatedAtMs = timestampToMs(source.updatedAt)
+  const lastProgressAtMs =
+    'lastProgressAt' in source
+      ? timestampToMs(source.lastProgressAt)
+      : toSafeInt(source.currentPage, 0) > 0
+        ? updatedAtMs
+        : 0
   return {
     displayName: safeDisplayName(source.displayName),
     currentPage: Math.max(0, toSafeInt(source.currentPage, 0)),
+    completedDays:
+      'completedDays' in source && Number.isFinite(Number(source.completedDays))
+        ? clamp(toSafeInt(source.completedDays, 0), 0, TOTAL_READING_DAYS)
+        : null,
     finished: Boolean(source.finished),
     reflection: String(source.reflection ?? '').trim().slice(0, MAX_REFLECTION_LENGTH),
     hidden: Boolean(source.hidden),
-    updatedAtMs: timestampToMs(source.updatedAt),
+    lastProgressAt: source.lastProgressAt ?? null,
+    lastProgressAtMs,
+    updatedAt: source.updatedAt ?? null,
+    updatedAtMs,
   }
 }
 
@@ -72,8 +85,13 @@ export function getInitials(displayName) {
   return initials.length > 0 ? initials.join('').slice(0, 2) : FALLBACK_INITIAL
 }
 
-/** Validates and normalizes the weekly book form. */
-export function validateBookConfigInput({ bookTitle = '', bookAuthor = '', totalPages = 0 } = {}) {
+/** Validates and normalizes the weekly book & optional week-number editor form. */
+export function validateBookConfigInput({
+  bookTitle = '',
+  bookAuthor = '',
+  totalPages = 0,
+  roundNumber,
+} = {}) {
   const errors = {}
   const normalizedTitle = String(bookTitle ?? '').trim()
   const normalizedAuthor = String(bookAuthor ?? '').trim()
@@ -89,14 +107,29 @@ export function validateBookConfigInput({ bookTitle = '', bookAuthor = '', total
     errors.totalPages = 'عدد الصفحات يجب أن يكون رقماً صحيحاً بين 10 و2000.'
   }
 
+  let normalizedRoundNumber
+  if (roundNumber !== undefined && roundNumber !== null && String(roundNumber).trim() !== '') {
+    const parsedRound = Number(roundNumber)
+    if (!Number.isInteger(parsedRound) || parsedRound < 1 || parsedRound > 1000) {
+      errors.roundNumber = 'رقم الأسبوع يجب أن يكون رقماً صحيحاً بين 1 و1000.'
+    } else {
+      normalizedRoundNumber = parsedRound
+    }
+  }
+
+  const normalized = {
+    bookTitle: normalizedTitle,
+    bookAuthor: normalizedAuthor,
+    totalPages: Number.isInteger(parsedPages) ? parsedPages : 0,
+  }
+  if (normalizedRoundNumber !== undefined) {
+    normalized.roundNumber = normalizedRoundNumber
+  }
+
   return {
     valid: Object.keys(errors).length === 0,
     errors,
-    normalized: {
-      bookTitle: normalizedTitle,
-      bookAuthor: normalizedAuthor,
-      totalPages: Number.isInteger(parsedPages) ? parsedPages : 0,
-    },
+    normalized,
   }
 }
 
@@ -111,42 +144,113 @@ export function buildRoundId(roundNumber, date = new Date()) {
   return `${year}-${month}-${day}-round-${String(safeRound).padStart(2, '0')}`
 }
 
-/** Converts a raw progress document into a public, PII-free record. */
+/**
+ * Converts a raw progress document into a public, PII-free record anchored to
+ * `completedDays` so editing the Weekly Book's pages preserves user stages.
+ */
 export function normalizeProgressRecord(raw, totalPages) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const safeTotalPages = Math.max(0, toSafeInt(totalPages, 0))
-  const currentPage = clamp(toSafeInt(source.currentPage, 0), 0, safeTotalPages)
-  const progressPercent = safeTotalPages > 0 ? Math.round((currentPage / safeTotalPages) * 100) : 0
+  const explicitDays =
+    'completedDays' in source &&
+    source.completedDays !== null &&
+    source.completedDays !== undefined &&
+    Number.isFinite(Number(source.completedDays))
+      ? clamp(toSafeInt(source.completedDays, 0), 0, TOTAL_READING_DAYS)
+      : null
+
+  const resolved = resolveAnchoredProgress({
+    completedDays: explicitDays,
+    currentPage: toSafeInt(source.currentPage, 0),
+    totalPages: safeTotalPages,
+  })
+
+  const updatedAtMs = timestampToMs(source.updatedAt ?? source.updatedAtMs)
+  const lastProgressAtMs =
+    'lastProgressAt' in source
+      ? timestampToMs(source.lastProgressAt)
+      : typeof source.lastProgressAtMs === 'number'
+        ? source.lastProgressAtMs
+        : resolved.completedDays > 0 || resolved.currentPage > 0
+          ? updatedAtMs
+          : 0
 
   return {
     displayName: safeDisplayName(source.displayName),
-    currentPage,
+    currentPage: resolved.currentPage,
+    completedDays: resolved.completedDays,
     totalPages: safeTotalPages,
-    progressPercent,
-    finished: safeTotalPages > 0 && currentPage >= safeTotalPages,
+    progressPercent: resolved.progressPercent,
+    finished: resolved.finished,
     reflection: String(source.reflection ?? '').trim().slice(0, MAX_REFLECTION_LENGTH),
     hidden: Boolean(source.hidden),
-    updatedAtMs: timestampToMs(source.updatedAt),
+    lastProgressAtMs,
+    updatedAtMs,
   }
 }
 
 /**
- * Filters hidden entries and ranks the public leaderboard: pages descending,
- * earliest update first, then Arabic display name. Adds a 1-based `rank`.
+ * Filters hidden entries and ranks the public leaderboard:
+ * completed days desc -> progress percent desc -> pages desc -> real readers
+ * before mock fillers on ties -> earliest update first -> Arabic name.
+ * Adds a 1-based `rank`.
  */
 export function sortLiveLeaderboard(entries) {
-  const visible = Array.isArray(entries) ? entries.filter((entry) => entry && entry.hidden !== true) : []
+  const visible = Array.isArray(entries)
+    ? entries.filter((entry) => entry && entry.hidden !== true)
+    : []
 
   return visible
     .slice()
     .sort((a, b) => {
+      const aDays = Number.isFinite(Number(a.completedDays))
+        ? toSafeInt(a.completedDays, 0)
+        : 0
+      const bDays = Number.isFinite(Number(b.completedDays))
+        ? toSafeInt(b.completedDays, 0)
+        : 0
+      if (bDays !== aDays) return bDays - aDays
+
       const pageDiff = toSafeInt(b.currentPage, 0) - toSafeInt(a.currentPage, 0)
       if (pageDiff !== 0) return pageDiff
+
+      const mockDiff = Number(Boolean(a.isMock)) - Number(Boolean(b.isMock))
+      if (mockDiff !== 0) return mockDiff
+
       const timeDiff = toSafeInt(a.updatedAtMs, 0) - toSafeInt(b.updatedAtMs, 0)
       if (timeDiff !== 0) return timeDiff
+
       return String(a.displayName || '').localeCompare(String(b.displayName || ''), 'ar')
     })
     .map((entry, index) => ({ ...entry, rank: index + 1 }))
+}
+
+/**
+ * Dynamically merges live Firestore readers with scaled mock fillers so real
+ * signed-in readers rank immediately in real time and naturally displace mock
+ * entries until `maxCount` real readers fill the board.
+ */
+export function mergeLiveAndMockLeaderboard(liveEntries = [], mockEntries = [], maxCount = 10) {
+  const safeLimit = clamp(toSafeInt(maxCount, 10), 1, 50)
+  const rankedLive = sortLiveLeaderboard(
+    (Array.isArray(liveEntries) ? liveEntries : []).map((entry) => ({
+      ...entry,
+      isMock: false,
+    })),
+  )
+
+  if (rankedLive.length >= safeLimit || !Array.isArray(mockEntries) || mockEntries.length === 0) {
+    return rankedLive.slice(0, safeLimit)
+  }
+
+  const liveIds = new Set(rankedLive.map((entry) => entry.id))
+  const remainingSlots = safeLimit - rankedLive.length
+  const selectedMocks = mockEntries
+    .filter((entry) => entry && !liveIds.has(entry.id))
+    .slice(0, remainingSlots)
+    .map((entry) => ({ ...entry, isMock: true }))
+
+  return sortLiveLeaderboard([...rankedLive, ...selectedMocks]).slice(0, safeLimit)
 }
 
 /** Subscribes to the singleton active book/round configuration. */
@@ -161,16 +265,27 @@ export function subscribeActiveBookConfig(onData, onError) {
   )
 }
 
-/** Saves the active book config, starting a new round when requested. */
+/**
+ * Saves the active book config on any day of the week.
+ * When `startNewRound` is false (default), updates title, author, totalPages,
+ * AND roundNumber in place while keeping `activeRoundId` identical so every
+ * reader's progress and earned medals stay intact.
+ */
 export async function saveActiveBookConfig({
   bookTitle,
   bookAuthor,
   totalPages,
+  roundNumber: requestedRoundNumber,
   startNewRound = false,
   currentConfig = null,
   editorUid = '',
 } = {}) {
-  const validation = validateBookConfigInput({ bookTitle, bookAuthor, totalPages })
+  const validation = validateBookConfigInput({
+    bookTitle,
+    bookAuthor,
+    totalPages,
+    roundNumber: requestedRoundNumber,
+  })
   if (!validation.valid) return { ok: false, errors: validation.errors }
 
   const services = getFirebaseServices()
@@ -178,8 +293,17 @@ export async function saveActiveBookConfig({
 
   const existingRoundNumber = toSafeInt(currentConfig?.roundNumber, 0)
   const shouldStartNew = Boolean(startNewRound) || !currentConfig?.activeRoundId
-  const roundNumber = shouldStartNew ? Math.max(1, existingRoundNumber + 1) : Math.max(1, existingRoundNumber)
-  const activeRoundId = shouldStartNew ? buildRoundId(roundNumber) : String(currentConfig.activeRoundId)
+  const explicitRound = validation.normalized.roundNumber
+
+  const roundNumber = shouldStartNew
+    ? explicitRound && explicitRound > existingRoundNumber
+      ? explicitRound
+      : Math.max(1, existingRoundNumber + 1)
+    : explicitRound ?? Math.max(1, existingRoundNumber)
+
+  const activeRoundId = shouldStartNew
+    ? buildRoundId(roundNumber)
+    : String(currentConfig.activeRoundId)
 
   await setDoc(doc(services.db, 'challengeConfig', 'current'), {
     activeRoundId,
@@ -222,51 +346,109 @@ export async function fetchReaderProgress(roundId, uid) {
   const services = getFirebaseServices()
   if (!services || !roundId || !uid) return null
   const snapshot = await getDoc(doc(services.db, 'rounds', roundId, 'progress', uid))
-  return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null
+  return snapshot.exists() ? { id: snapshot.id, ...toPublicProgress(snapshot.data()) } : null
 }
 
-/** Writes the reader's public progress using the exact rules-allowed keys. */
+/** Subscribes in real time to one reader's progress document for the active round. */
+export function subscribeReaderProgress(roundId, uid, onData, onError) {
+  const services = getFirebaseServices()
+  if (!services || !roundId || !uid) return noop
+
+  return onSnapshot(
+    doc(services.db, 'rounds', roundId, 'progress', uid),
+    (snapshot) => {
+      onData(snapshot.exists() ? { id: snapshot.id, ...toPublicProgress(snapshot.data()) } : null)
+    },
+    typeof onError === 'function' ? onError : noop,
+  )
+}
+
+/**
+ * Writes the reader's public progress using the exact 8 Firestore-Rules-allowed
+ * keys (`displayName`, `currentPage`, `completedDays`, `finished`, `reflection`,
+ * `hidden`, `lastProgressAt`, `updatedAt`).
+ */
 export async function upsertReaderProgress({
   roundId,
   uid,
   displayName,
   currentPage,
+  completedDays,
   totalPages,
   reflection = '',
+  previousRecord = null,
 } = {}) {
   const services = getFirebaseServices()
   if (!services || !roundId || !uid) return null
 
   const safeTotalPages = clamp(toSafeInt(totalPages, 10), 10, 2000)
-  const clampedPage = clamp(toSafeInt(currentPage, 0), 0, safeTotalPages)
+  const prevDays =
+    previousRecord && Number.isFinite(Number(previousRecord.completedDays))
+      ? clamp(toSafeInt(previousRecord.completedDays, 0), 0, TOTAL_READING_DAYS)
+      : previousRecord
+        ? inferCompletedDaysFromPage(toSafeInt(previousRecord.currentPage, 0), safeTotalPages)
+        : 0
+  const prevPage = previousRecord
+    ? clamp(toSafeInt(previousRecord.currentPage, 0), 0, safeTotalPages)
+    : 0
+
+  const maxAllowedStage = Math.min(TOTAL_READING_DAYS, prevDays + 1)
+  const maxAllowedPage = getStageEndPage(maxAllowedStage, safeTotalPages)
+  const clampedPage = clamp(toSafeInt(currentPage, 0), 0, maxAllowedPage)
+  const inferredDays = inferCompletedDaysFromPage(clampedPage, safeTotalPages)
+  const requestedDays =
+    completedDays !== undefined && completedDays !== null && Number.isFinite(Number(completedDays))
+      ? clamp(toSafeInt(completedDays, inferredDays), 0, maxAllowedStage)
+      : Math.min(maxAllowedStage, inferredDays)
+
+  const stageFloor = getStageEndPage(requestedDays, safeTotalPages)
+  const finalPage = clamp(
+    requestedDays >= TOTAL_READING_DAYS ? safeTotalPages : Math.max(clampedPage, stageFloor),
+    0,
+    maxAllowedPage,
+  )
+  const finished = requestedDays >= TOTAL_READING_DAYS || finalPage >= safeTotalPages
+  const finalCompletedDays = finished ? TOTAL_READING_DAYS : requestedDays
+
+  const isAdvancing = previousRecord
+    ? finalCompletedDays > prevDays || finalPage > prevPage
+    : finalCompletedDays > 0 || finalPage > 0
+
+  let lastProgressAtPayload = null
+  if (isAdvancing) {
+    lastProgressAtPayload = serverTimestamp()
+  } else if (previousRecord?.lastProgressAt) {
+    lastProgressAtPayload = previousRecord.lastProgressAt
+  } else if (previousRecord && (prevDays > 0 || prevPage > 0) && previousRecord.updatedAt) {
+    lastProgressAtPayload = previousRecord.updatedAt
+  }
 
   await setDoc(doc(services.db, 'rounds', roundId, 'progress', uid), {
     displayName: safeDisplayName(displayName),
-    currentPage: clampedPage,
-    finished: clampedPage >= safeTotalPages,
+    currentPage: finalPage,
+    completedDays: finalCompletedDays,
+    finished,
     reflection: String(reflection ?? '').trim().slice(0, MAX_REFLECTION_LENGTH),
     hidden: false,
+    lastProgressAt: lastProgressAtPayload,
     updatedAt: serverTimestamp(),
   })
 
-  return { currentPage: clampedPage, finished: clampedPage >= safeTotalPages }
+  return { currentPage: finalPage, completedDays: finalCompletedDays, finished, isAdvancing }
 }
 
-/** Subscribes to the public Top-N leaderboard for a round. */
+/** Subscribes to the public Top-N leaderboard for a round (live, zero refresh). */
 export function subscribeTopReaders(roundId, maxCount, onData, onError) {
   const services = getFirebaseServices()
   if (!services || !roundId) return noop
-
-  const safeLimit = clamp(toSafeInt(maxCount, 10), 1, 50)
-  const progress = collection(services.db, 'rounds', roundId, 'progress')
+  const safeLimit = clamp(Math.max(toSafeInt(maxCount, 10), MAX_LEADERBOARD_FETCH), 1, MAX_LEADERBOARD_FETCH)
   const topQuery = query(
-    progress,
+    collection(services.db, 'rounds', roundId, 'progress'),
     where('hidden', '==', false),
     orderBy('currentPage', 'desc'),
     orderBy('updatedAt', 'asc'),
     limit(safeLimit),
   )
-
   return onSnapshot(
     topQuery,
     (snapshot) => onData(snapshot.docs.map((item) => ({ id: item.id, ...toPublicProgress(item.data()) }))),
@@ -278,15 +460,32 @@ export function subscribeTopReaders(roundId, maxCount, onData, onError) {
 export function subscribeRoundModerationEntries(roundId, onData, onError) {
   const services = getFirebaseServices()
   if (!services || !roundId) return noop
-
-  const progress = collection(services.db, 'rounds', roundId, 'progress')
-  const moderationQuery = query(progress, orderBy('currentPage', 'desc'), limit(100))
-
+  const moderationQuery = query(
+    collection(services.db, 'rounds', roundId, 'progress'),
+    orderBy('currentPage', 'desc'),
+    limit(100),
+  )
   return onSnapshot(
     moderationQuery,
     (snapshot) => onData(snapshot.docs.map((item) => ({ id: item.id, ...toPublicProgress(item.data()) }))),
     typeof onError === 'function' ? onError : noop,
   )
+}
+
+/** Computes a signed-in reader's exact 1-based rank even when outside Top 50. */
+export async function fetchReaderRankInRound(roundId, currentPage) {
+  const services = getFirebaseServices()
+  if (!services || !roundId) return null
+
+  const safePage = Math.max(0, toSafeInt(currentPage, 0))
+  const progress = collection(services.db, 'rounds', roundId, 'progress')
+  const higherQuery = query(
+    progress,
+    where('hidden', '==', false),
+    where('currentPage', '>', safePage),
+  )
+  const countSnapshot = await getCountFromServer(higherQuery)
+  return countSnapshot.data().count + 1
 }
 
 /** Toggles an entry's hidden flag; the only update the editor may make. */

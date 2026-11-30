@@ -1,28 +1,231 @@
 /**
- * Personal Reading Pace calculator and localStorage persistence.
+ * Personal Reading Pace calculator, 7-day balanced book splitter, 4-hour honesty
+ * cooldown evaluator, and localStorage persistence.
  *
  * Purpose:
- * Calculates a reader's personal progress percentage, remaining pages, and
- * daily page target needed before the next Friday Window (Sudan UTC+2), and
- * stores their own progress locally on their device.
- *
- * Why it exists:
- * Gives visitors an immediately interactive tool on `/challenge` (even before
- * Week 1's official results are published) without adding a backend or mixing
- * personal device notes with the verified Leaderboard.
+ * Divides any Weekly Book into 7 balanced daily stages (Saturday -> Friday),
+ * tracks completed days and daily medals, enforces the 4-hour honesty cooldown
+ * between consecutive progress updates, computes remaining pace until Friday
+ * (Sudan UTC+2), and persists guest state safely in localStorage.
  *
  * Used by:
- * ReadingPaceCard.jsx, tests/unit/readingPace.test.js
+ * ReadingPaceCard.jsx, ChallengePage.jsx, FridayCheckInCard.jsx,
+ * challengeStore.js, challengePreview.js, tests/unit/readingPace.test.js
  */
 
 export const READING_PACE_STORAGE_KEY = 'omdurman-reads-personal-pace'
+export const TOTAL_READING_DAYS = 7
+export const HONESTY_COOLDOWN_MS = 4 * 60 * 60 * 1000
 const MS_PER_DAY = 24 * 60 * 60 * 1000
-const CATEGORY_SLOTS = [
-  { id: 'quarter-1', targetPercent: 25 },
-  { id: 'quarter-2', targetPercent: 50 },
-  { id: 'quarter-3', targetPercent: 75 },
-  { id: 'quarter-4', targetPercent: 100 },
+
+export const DAY_CATEGORY_SLOTS = [
+  { id: 'day-1', dayNumber: 1, weekdayKey: 'sat', medalId: 'day-1-spark' },
+  { id: 'day-2', dayNumber: 2, weekdayKey: 'sun', medalId: 'day-2-steady' },
+  { id: 'day-3', dayNumber: 3, weekdayKey: 'mon', medalId: 'day-3-depth' },
+  { id: 'day-4', dayNumber: 4, weekdayKey: 'tue', medalId: 'day-4-halfway' },
+  { id: 'day-5', dayNumber: 5, weekdayKey: 'wed', medalId: 'day-5-resolve' },
+  { id: 'day-6', dayNumber: 6, weekdayKey: 'thu', medalId: 'day-6-stretch' },
+  { id: 'day-7', dayNumber: 7, weekdayKey: 'fri', medalId: 'day-7-finisher' },
 ]
+
+/**
+ * Returns the exact cumulative end page for a 1-based day stage (`1..7`) using
+ * balanced integer partitioning (`floor(N/7)` + `+1` across the first `N % 7`
+ * days). Matches `stageEndPage()` in `firestore.rules` to the exact page.
+ *
+ * @param {number} stage 1..7 stage index (0 returns 0).
+ * @param {number} [totalPages=0] Total pages in the book.
+ * @returns {number}
+ */
+export function getStageEndPage(stage, totalPages = 0) {
+  const safeTotal = Number.isFinite(totalPages) && totalPages > 0 ? Math.floor(totalPages) : 0
+  const safeStage = Number.isFinite(stage) ? Math.trunc(stage) : 0
+  if (safeTotal === 0 || safeStage <= 0) return 0
+  if (safeStage >= TOTAL_READING_DAYS) return safeTotal
+
+  const base = Math.floor(safeTotal / TOTAL_READING_DAYS)
+  const rem = safeTotal % TOTAL_READING_DAYS
+  return base * safeStage + Math.min(safeStage, rem)
+}
+
+/**
+ * Infers how many of the 7 daily stages (`0..7`) are completed from a raw page
+ * number. Matches `inferCompletedDays()` in `firestore.rules`.
+ *
+ * @param {number} [currentPage=0]
+ * @param {number} [totalPages=0]
+ * @returns {number}
+ */
+export function inferCompletedDaysFromPage(currentPage = 0, totalPages = 0) {
+  const safeTotal = Number.isFinite(totalPages) && totalPages > 0 ? Math.floor(totalPages) : 0
+  const safePage = Number.isFinite(currentPage) && currentPage > 0 ? Math.floor(currentPage) : 0
+  if (safeTotal === 0 || safePage === 0) return 0
+
+  for (let stage = TOTAL_READING_DAYS; stage >= 1; stage -= 1) {
+    if (safePage >= getStageEndPage(stage, safeTotal)) {
+      return stage
+    }
+  }
+  return 0
+}
+
+/**
+ * Resolves the effective displayed page for a reader when `completedDays` is
+ * preserved across book/page-count edits. Anchors progress to `completedDays`
+ * while still honoring an in-progress partial page inside the next day.
+ *
+ * @param {{ completedDays?: number | null, currentPage?: number, totalPages?: number }} input
+ * @returns {{ completedDays: number, currentPage: number, progressPercent: number, finished: boolean }}
+ */
+export function resolveAnchoredProgress({
+  completedDays = null,
+  currentPage = 0,
+  totalPages = 0,
+} = {}) {
+  const safeTotal = Number.isFinite(totalPages) && totalPages > 0 ? Math.floor(totalPages) : 0
+  const rawPage = Number.isFinite(currentPage) && currentPage > 0 ? Math.floor(currentPage) : 0
+
+  if (safeTotal === 0) {
+    const safeDays =
+      completedDays !== null && Number.isFinite(Number(completedDays))
+        ? Math.max(0, Math.min(TOTAL_READING_DAYS, Math.trunc(Number(completedDays))))
+        : 0
+    return {
+      completedDays: safeDays,
+      currentPage: 0,
+      progressPercent: Math.round((safeDays / TOTAL_READING_DAYS) * 100),
+      finished: safeDays >= TOTAL_READING_DAYS,
+    }
+  }
+
+  const hasExplicitDays =
+    completedDays !== null &&
+    completedDays !== undefined &&
+    completedDays !== '' &&
+    Number.isFinite(Number(completedDays))
+
+  const safeDays = hasExplicitDays
+    ? Math.max(0, Math.min(TOTAL_READING_DAYS, Math.trunc(Number(completedDays))))
+    : inferCompletedDaysFromPage(rawPage, safeTotal)
+
+  let effectivePage
+  if (safeDays >= TOTAL_READING_DAYS) {
+    effectivePage = safeTotal
+  } else if (safeDays === 0) {
+    const firstEnd = getStageEndPage(1, safeTotal)
+    effectivePage = hasExplicitDays
+      ? Math.min(rawPage, Math.max(0, firstEnd - 1))
+      : Math.min(rawPage, safeTotal)
+  } else {
+    const stageFloor = getStageEndPage(safeDays, safeTotal)
+    const nextStageEnd = getStageEndPage(safeDays + 1, safeTotal)
+    if (rawPage > stageFloor && rawPage < nextStageEnd) {
+      effectivePage = rawPage
+    } else {
+      effectivePage = stageFloor
+    }
+  }
+
+  const finished = safeDays >= TOTAL_READING_DAYS || effectivePage >= safeTotal
+  const progressPercent = finished
+    ? 100
+    : Math.min(100, Math.round((effectivePage / safeTotal) * 100))
+
+  return {
+    completedDays: finished ? TOTAL_READING_DAYS : safeDays,
+    currentPage: finished ? safeTotal : effectivePage,
+    progressPercent,
+    finished,
+  }
+}
+
+/**
+ * Returns the highest page number a reader is allowed to submit on their next
+ * progress action (capped at the end of their next unlocked day stage).
+ *
+ * @param {number} [completedDays=0]
+ * @param {number} [totalPages=0]
+ * @returns {number}
+ */
+export function getMaxAllowedPageForNextStep(completedDays = 0, totalPages = 0) {
+  const safeDays = Math.max(
+    0,
+    Math.min(TOTAL_READING_DAYS, Math.trunc(Number(completedDays) || 0)),
+  )
+  const nextStage = Math.min(TOTAL_READING_DAYS, safeDays + 1)
+  return getStageEndPage(nextStage, totalPages)
+}
+
+/**
+ * Evaluates the 4-hour honesty cooldown between consecutive progress updates.
+ * Allows multiple progress steps on the same calendar day as long as at least
+ * 4 hours have passed since the last logged progress timestamp.
+ *
+ * @param {{
+ *   lastProgressAtMs?: number,
+ *   completedDays?: number,
+ *   currentPage?: number,
+ *   nowMs?: number,
+ *   cooldownMs?: number,
+ * }} [input]
+ * @returns {{
+ *   isLocked: boolean,
+ *   remainingMs: number,
+ *   unlocksAtMs: number,
+ *   nextUnlockableDay: number,
+ *   countdown: { hours: number, minutes: number, seconds: number },
+ * }}
+ */
+export function getHonestyCooldownState({
+  lastProgressAtMs = 0,
+  completedDays = 0,
+  currentPage = 0,
+  nowMs = Date.now(),
+  cooldownMs = HONESTY_COOLDOWN_MS,
+} = {}) {
+  const safeDays = Math.max(
+    0,
+    Math.min(TOTAL_READING_DAYS, Math.trunc(Number(completedDays) || 0)),
+  )
+  const safePage = Math.max(0, Math.trunc(Number(currentPage) || 0))
+  const safeLast = Number.isFinite(lastProgressAtMs) ? lastProgressAtMs : 0
+  const hasPriorProgress = safeLast > 0 && (safeDays > 0 || safePage > 0)
+  const isAllDone = safeDays >= TOTAL_READING_DAYS
+  const nextUnlockableDay = isAllDone
+    ? TOTAL_READING_DAYS
+    : Math.min(TOTAL_READING_DAYS, safeDays + 1)
+
+  if (!hasPriorProgress || isAllDone) {
+    return {
+      isLocked: false,
+      remainingMs: 0,
+      unlocksAtMs: 0,
+      nextUnlockableDay,
+      countdown: { hours: 0, minutes: 0, seconds: 0 },
+    }
+  }
+
+  const unlocksAtMs = safeLast + cooldownMs
+  const remainingMs = Math.max(0, unlocksAtMs - nowMs)
+  const totalSeconds = Math.ceil(remainingMs / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  return {
+    isLocked: remainingMs > 0,
+    remainingMs,
+    unlocksAtMs,
+    nextUnlockableDay,
+    countdown: { hours, minutes, seconds },
+  }
+}
+
+/** Formats a cooldown countdown into `HH:MM:SS` for LTR tabular display. */
+export function formatCooldownClock({ hours = 0, minutes = 0, seconds = 0 } = {}) {
+  const pad = (value) => String(Math.max(0, Math.trunc(value))).padStart(2, '0')
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+}
 
 /**
  * Computes progress percentage and daily reading pace until Friday.
@@ -33,15 +236,6 @@ const CATEGORY_SLOTS = [
  *   msUntilFriday: number,
  *   isFridayOpen: boolean,
  * }} input
- * @returns {{
- *   safeTotalPages: number,
- *   safeCurrentPage: number,
- *   remainingPages: number,
- *   progressPercent: number,
- *   daysLeft: number,
- *   pagesPerDay: number,
- *   isComplete: boolean,
- * }}
  */
 export function calculateReadingPace({
   currentPage = 0,
@@ -74,51 +268,48 @@ export function calculateReadingPace({
 }
 
 /**
- * Divides a book's total pages into 4 contiguous reading categories (quarters)
- * and marks each category's completion status against `currentPage`.
+ * Divides a book's total pages into 7 balanced daily categories (Saturday ->
+ * Friday) and marks each day's status (`completed`, `current`, `upcoming`)
+ * against `completedDays` (preferred when anchored) or `currentPage`.
  *
  * @param {number} [totalPages=0]
  * @param {number} [currentPage=0]
- * @returns {Array<{
- *   id: string,
- *   index: number,
- *   targetPercent: number,
- *   startPage: number,
- *   endPage: number,
- *   pageCount: number,
- *   status: 'completed' | 'current' | 'upcoming',
- * }>}
+ * @param {number | null} [completedDays=null]
  */
-export function buildPageCategories(totalPages = 0, currentPage = 0) {
+export function buildPageCategories(totalPages = 0, currentPage = 0, completedDays = null) {
   const safeTotal = Number.isFinite(totalPages) && totalPages > 0 ? Math.floor(totalPages) : 0
   if (safeTotal === 0) return []
 
-  const rawCurrent = Number.isFinite(currentPage) && currentPage > 0 ? Math.floor(currentPage) : 0
-  const safeCurrent = Math.min(rawCurrent, safeTotal)
+  const resolved = resolveAnchoredProgress({
+    completedDays,
+    currentPage,
+    totalPages: safeTotal,
+  })
 
   let prevEnd = 0
-  return CATEGORY_SLOTS.map((slot, index) => {
-    const rawEnd = Math.round((safeTotal * (index + 1)) / CATEGORY_SLOTS.length)
-    const endPage =
-      index === CATEGORY_SLOTS.length - 1
-        ? safeTotal
-        : Math.max(prevEnd, Math.min(safeTotal, rawEnd))
+  return DAY_CATEGORY_SLOTS.map((slot, index) => {
+    const endPage = getStageEndPage(slot.dayNumber, safeTotal)
     const hasPages = prevEnd < endPage
     const startPage = hasPages ? prevEnd + 1 : endPage
     const pageCount = hasPages ? endPage - startPage + 1 : 0
     prevEnd = endPage
 
+    const targetPercent = Math.round((endPage / safeTotal) * 100)
+
     let status = 'upcoming'
-    if (hasPages && safeCurrent >= endPage) {
+    if (slot.dayNumber <= resolved.completedDays) {
       status = 'completed'
-    } else if (hasPages && safeCurrent > 0 && safeCurrent >= startPage && safeCurrent < endPage) {
+    } else if (slot.dayNumber === resolved.completedDays + 1) {
       status = 'current'
     }
 
     return {
       id: slot.id,
       index,
-      targetPercent: slot.targetPercent,
+      dayNumber: slot.dayNumber,
+      weekdayKey: slot.weekdayKey,
+      medalId: slot.medalId,
+      targetPercent,
       startPage,
       endPage,
       pageCount,
@@ -128,10 +319,9 @@ export function buildPageCategories(totalPages = 0, currentPage = 0) {
 }
 
 /**
- * Safely reads saved personal pace values from localStorage.
+ * Safely reads saved personal pace and cooldown values from localStorage.
  *
  * @param {string} [storageKey=READING_PACE_STORAGE_KEY]
- * @returns {{ bookTitle: string, totalPages: number, currentPage: number } | null}
  */
 export function readSavedPace(storageKey = READING_PACE_STORAGE_KEY) {
   try {
@@ -140,12 +330,22 @@ export function readSavedPace(storageKey = READING_PACE_STORAGE_KEY) {
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return null
+
     const totalPages = Number.parseInt(parsed.totalPages, 10)
     const currentPage = Number.parseInt(parsed.currentPage, 10)
+    const completedDays = Number.parseInt(parsed.completedDays, 10)
+    const lastProgressAtMs = Number(parsed.lastProgressAtMs)
+
     return {
+      roundId: typeof parsed.roundId === 'string' ? parsed.roundId : '',
       bookTitle: typeof parsed.bookTitle === 'string' ? parsed.bookTitle : '',
-      totalPages: Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 180,
+      totalPages: Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 170,
       currentPage: Number.isFinite(currentPage) && currentPage >= 0 ? currentPage : 0,
+      completedDays:
+        Number.isFinite(completedDays) && completedDays >= 0
+          ? Math.min(TOTAL_READING_DAYS, completedDays)
+          : 0,
+      lastProgressAtMs: Number.isFinite(lastProgressAtMs) && lastProgressAtMs > 0 ? lastProgressAtMs : 0,
     }
   } catch {
     return null
@@ -153,9 +353,16 @@ export function readSavedPace(storageKey = READING_PACE_STORAGE_KEY) {
 }
 
 /**
- * Safely persists personal pace values to localStorage (private-mode tolerant).
+ * Safely persists personal pace and cooldown values to localStorage.
  *
- * @param {{ bookTitle: string, totalPages: number, currentPage: number }} value
+ * @param {{
+ *   roundId?: string,
+ *   bookTitle?: string,
+ *   totalPages?: number,
+ *   currentPage?: number,
+ *   completedDays?: number,
+ *   lastProgressAtMs?: number,
+ * }} value
  * @param {string} [storageKey=READING_PACE_STORAGE_KEY]
  */
 export function writeSavedPace(value, storageKey = READING_PACE_STORAGE_KEY) {

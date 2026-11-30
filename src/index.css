@@ -462,6 +462,205 @@ html.theme-transitioning body {
       opacity: 1;
     }
   }
+
+  /*
+   * Top-3 Leaderboard Profile Circle Animations ONLY (calm static cards).
+   * #1 Fire Aura Ring · #2 Electric Charging Ring · #3 Radiant Starlight Ring.
+   * All motion pauses automatically under prefers-reduced-motion.
+   */
+  @keyframes rank-avatar-fire-pulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 2px rgb(251 146 60 / 0.9),
+        0 0 12px 2px rgb(249 115 22 / 0.65),
+        0 0 22px 2px rgb(251 191 36 / 0.35);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2.5px rgb(253 186 116 / 1),
+        0 0 18px 4px rgb(249 115 22 / 0.88),
+        0 0 28px 4px rgb(250 204 21 / 0.55);
+      transform: scale(1.05);
+    }
+  }
+
+  @keyframes rank-avatar-charge-spin {
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes rank-avatar-charge-pulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 2px rgb(56 189 248 / 0.65),
+        0 0 10px 1px rgb(14 165 233 / 0.45);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2.5px rgb(125 211 252 / 0.95),
+        0 0 18px 3px rgb(56 189 248 / 0.78);
+    }
+  }
+
+  @keyframes rank-avatar-star-pulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 2px rgb(192 132 252 / 0.65),
+        0 0 10px 1px rgb(168 85 247 / 0.4);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2.5px rgb(245 208 254 / 0.95),
+        0 0 16px 3px rgb(192 132 252 / 0.7);
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes rank-flame-dance {
+    0%, 100% {
+      transform: scaleY(1) scaleX(1) translateY(0);
+    }
+    35% {
+      transform: scaleY(1.08) scaleX(0.95) translateY(-0.6px);
+    }
+    70% {
+      transform: scaleY(0.96) scaleX(1.04) translateY(0.3px);
+    }
+  }
+
+  @keyframes rank-ember-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(2.5px) scale(0.7);
+    }
+    50% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-3px) scale(1.1);
+    }
+  }
+
+  @keyframes rank-bolt-surge {
+    0%, 100% {
+      transform: translateY(0) scale(1);
+      filter: drop-shadow(0 0 2px rgb(56 189 248 / 0.55));
+    }
+    45% {
+      transform: translateY(-1.8px) scale(1.1);
+      filter: drop-shadow(0 0 6px rgb(125 211 252 / 0.95));
+    }
+  }
+
+  @keyframes rank-arrow-lift {
+    0%, 100% {
+      opacity: 0.45;
+      transform: translateY(1.5px);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+
+  @keyframes rank-star-breathe {
+    0%, 100% {
+      transform: scale(1) rotate(0deg);
+    }
+    50% {
+      transform: scale(1.1) rotate(12deg);
+    }
+  }
+
+  @keyframes rank-glint-twinkle {
+    0%, 100% {
+      opacity: 0.35;
+      transform: scale(0.8);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.3);
+    }
+  }
+
+  .rank-1-avatar-fire {
+    position: relative;
+    animation: rank-avatar-fire-pulse 2.2s ease-in-out infinite;
+  }
+
+  .rank-2-avatar-charge {
+    position: relative;
+    animation: rank-avatar-charge-pulse 1.9s ease-in-out infinite;
+  }
+  .rank-2-avatar-charge::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    border-top-color: #38bdf8;
+    border-inline-end-color: #bae6fd;
+    pointer-events: none;
+    animation: rank-avatar-charge-spin 1.8s linear infinite;
+  }
+
+  .rank-3-avatar-star {
+    position: relative;
+    animation: rank-avatar-star-pulse 2.8s ease-in-out infinite;
+  }
+
+  .rank-flame-outer {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: rank-flame-dance 1.35s ease-in-out infinite;
+  }
+  .rank-flame-inner {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: rank-flame-dance 0.95s ease-in-out infinite reverse;
+  }
+  .rank-ember-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-ember-rise 1.6s ease-out infinite;
+  }
+  .rank-ember-dot-alt {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-ember-rise 1.6s ease-out 0.75s infinite;
+  }
+  .rank-charge-bolt {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-bolt-surge 1.25s ease-in-out infinite;
+  }
+  .rank-charge-arrow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-arrow-lift 1.25s ease-in-out infinite;
+  }
+  .rank-star-core {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-star-breathe 2.6s ease-in-out infinite;
+  }
+  .rank-star-glint {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-glint-twinkle 1.8s ease-in-out infinite;
+  }
+  .rank-star-glint-alt {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rank-glint-twinkle 1.8s ease-in-out 0.9s infinite;
+  }
 }
 
 /*

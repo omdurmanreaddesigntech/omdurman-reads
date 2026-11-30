@@ -2,164 +2,267 @@
  * challengePreview
  *
  * Purpose:
- * Provides a temporary, single-switch local preview dataset of 10 ranked
- * Reading Challenge participants so the Owner can visually inspect the
- * Landing Page Top-10 Leaderboard (`#leaderboard`) and the `/challenge`
- * Podium + Table before live Firebase data is connected.
+ * Provides 10 realistic mock Reading Challenge participants scaled dynamically
+ * to any active book's total pages and 7-day stages. Designed to merge live
+ * with signed-in Firestore readers so real readers immediately climb and
+ * naturally displace mock entries as the community grows.
  *
  * Why it exists:
- * Keeps temporary preview fixtures 100% isolated from `src/content/` and
- * Firestore so flipping `FORCE_LEADERBOARD_PREVIEW` to `false` (or removing
- * this module) cleanly restores empty/live production behavior.
+ * Keeps mock fillers isolated behind one switch (`ENABLE_MOCK_LEADERBOARD_FILLERS`)
+ * so flipping it to `false` cleanly shows live Firestore entries only without
+ * touching production collections.
  *
  * Used by:
- * LandingLeaderboard.jsx, ChallengePage.jsx
+ * LandingLeaderboard.jsx, ChallengePage.jsx, tests/unit/challengeStore.test.js
  */
 import { normalizeProgressRecord, sortLiveLeaderboard } from './challengeStore'
+import { getStageEndPage } from './readingPace'
 
-// Temporary local preview switch: populates 10 sample ranked readers on `/`
-// and `/challenge` when no live Firebase or published Markdown round exists.
-// Keep `false` for production / live Firebase testing.
-export const FORCE_LEADERBOARD_PREVIEW = false
+// Single-switch toggle for the 10 mock leaderboard fillers.
+// Real signed-in readers automatically outrank and displace these fillers as they join.
+export const ENABLE_MOCK_LEADERBOARD_FILLERS = true
+export const FORCE_LEADERBOARD_PREVIEW = ENABLE_MOCK_LEADERBOARD_FILLERS
 
 const PREVIEW_BOOK_TOTAL_PAGES = 170
 
+// Spread across Days 1..6 (leaving Day 7 / 100% open for real finishers to claim #1,
+// and allowing a Day-1 real reader to immediately enter the Top 10 and climb!).
 const RAW_PREVIEW_READERS = [
   {
     id: 'preview-reader-01',
     displayName: 'سارة أحمد',
-    currentPage: 170,
-    reflection: 'رواية تُعيد قراءة الهوية والانتماء بعمق لا يُنسى في كل فصل.',
+    completedDays: 6,
+    reflection: 'أتممت ستة أيام متواصلة وبقي يوم الجمعة لختام الكتاب بالكامل.',
     streak: 3,
-    badges: ['أتمّ الكتاب', 'سلسلة 3 جمعات'],
     updatedAtMs: 1700000100000,
   },
   {
     id: 'preview-reader-02',
     displayName: 'عمر خالد',
-    currentPage: 170,
-    reflection: 'لغة الطيب صالح تجعل النيل حاضراً في كل سطر.',
+    completedDays: 5,
+    reflection: 'تقسيم الكتاب على سبعة أيام جعل الالتزام اليومي أسهل بكثير.',
     streak: 3,
-    badges: ['أتمّ الكتاب', 'قارئ الموسم'],
     updatedAtMs: 1700000200000,
   },
   {
     id: 'preview-reader-03',
     displayName: 'آمنة علي',
-    currentPage: 170,
-    reflection: 'أجمل ما في التحدي أننا نناقش الكتاب معاً كل جمعة.',
+    completedDays: 5,
+    reflection: 'أجمل ما في التحدي أننا نقرأ ونناقش الكتاب معاً كل أسبوع.',
     streak: 2,
-    badges: ['أتمّ الكتاب'],
     updatedAtMs: 1700000300000,
   },
   {
     id: 'preview-reader-04',
     displayName: 'طارق حسن',
-    currentPage: 170,
-    reflection: '',
+    completedDays: 4,
+    reflection: 'تجاوزت منتصف الكتاب بثبات وبانتظار المرحلة الخامسة.',
     streak: 2,
-    badges: ['أتمّ الكتاب'],
     updatedAtMs: 1700000400000,
   },
   {
     id: 'preview-reader-05',
     displayName: 'نورة إبراهيم',
-    currentPage: 156,
-    reflection: 'بقي فصل أخير وأُنهي الكتاب قبل منتصف ليل الجمعة.',
+    completedDays: 4,
+    reflection: '',
     streak: 2,
-    badges: ['بداية قوية'],
     updatedAtMs: 1700000500000,
   },
   {
     id: 'preview-reader-06',
     displayName: 'مصعب الفاتح',
-    currentPage: 143,
-    reflection: '',
+    completedDays: 3,
+    reflection: 'ثلاثة أوسمة حتى الآن والوتيرة ممتازة هذا الأسبوع.',
     streak: 2,
-    badges: ['بداية قوية'],
     updatedAtMs: 1700000600000,
   },
   {
     id: 'preview-reader-07',
     displayName: 'رندا محمد',
-    currentPage: 129,
-    reflection: 'خطة الـ 4 مراحل ساعدتني ألتزم يومياً بدون ضغط.',
+    completedDays: 3,
+    reflection: '',
     streak: 1,
-    badges: ['بداية قوية'],
     updatedAtMs: 1700000700000,
   },
   {
     id: 'preview-reader-08',
     displayName: 'أنس عبد الله',
-    currentPage: 116,
-    reflection: '',
+    completedDays: 2,
+    reflection: 'اليوم الثاني مكتمل وحماس القراءة في أعلى مستوى.',
     streak: 1,
-    badges: [],
     updatedAtMs: 1700000800000,
   },
   {
     id: 'preview-reader-09',
     displayName: 'مروة عثمان',
-    currentPage: 94,
-    reflection: 'تجاوزت منتصف الكتاب اليوم والحماس في أعلى مستوى.',
+    completedDays: 1,
+    reflection: 'انطلاقة موفقة في اليوم الأول مع وسام الانطلاقة.',
     streak: 1,
-    badges: [],
     updatedAtMs: 1700000900000,
   },
   {
     id: 'preview-reader-10',
     displayName: 'يوسف الصادق',
-    currentPage: 71,
+    completedDays: 1,
     reflection: '',
     streak: 1,
-    badges: [],
     updatedAtMs: 1700001000000,
   },
 ]
 
-const SORTED_PREVIEW_ENTRIES = sortLiveLeaderboard(
-  RAW_PREVIEW_READERS.map((reader) => ({
-    id: reader.id,
-    streak: reader.streak,
-    badges: reader.badges,
-    ...normalizeProgressRecord(
-      {
-        displayName: reader.displayName,
-        currentPage: reader.currentPage,
-        reflection: reader.reflection,
-        hidden: false,
-        updatedAt: { toMillis: () => reader.updatedAtMs },
-      },
-      PREVIEW_BOOK_TOTAL_PAGES,
-    ),
-  })),
-)
+/**
+ * Builds the 10 mock leaderboard entries dynamically scaled to `totalPages`.
+ *
+ * @param {number} [totalPages=PREVIEW_BOOK_TOTAL_PAGES]
+ */
+export function getMockLeaderboardEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES) {
+  const safeTotal = Number.isFinite(totalPages) && totalPages >= 10 ? Math.floor(totalPages) : PREVIEW_BOOK_TOTAL_PAGES
+  return sortLiveLeaderboard(
+    RAW_PREVIEW_READERS.map((reader) => ({
+      id: reader.id,
+      isMock: true,
+      streak: reader.streak,
+      ...normalizeProgressRecord(
+        {
+          displayName: reader.displayName,
+          completedDays: reader.completedDays,
+          currentPage: getStageEndPage(reader.completedDays, safeTotal),
+          reflection: reader.reflection,
+          hidden: false,
+          updatedAt: { toMillis: () => reader.updatedAtMs },
+        },
+        safeTotal,
+      ),
+    })),
+  )
+}
+
+const DEFAULT_PREVIEW_ENTRIES = getMockLeaderboardEntries(PREVIEW_BOOK_TOTAL_PAGES)
 
 export const PREVIEW_CHALLENGE_ROUND = {
   id: 'preview-round-01',
   roundNumber: 1,
-  fridayDate: 'معاينة تجريبية',
+  fridayDate: 'أسبوع التحدي الحالي',
   book: {
     title: 'موسم الهجرة إلى الشمال',
     author: 'الطيب صالح',
     totalPages: PREVIEW_BOOK_TOTAL_PAGES,
   },
-  summary: [
-    'بيانات تجريبية مؤقتة لمعاينة شكل لوحة أفضل 10 قراء ومنصة المتصدرين قبل بدء الجولة الأولى.',
-  ],
-  entries: SORTED_PREVIEW_ENTRIES.map((entry) => ({
+  summary: [],
+  entries: DEFAULT_PREVIEW_ENTRIES.map((entry) => ({
+    id: entry.id,
+    isMock: true,
     rank: entry.rank,
     name: entry.displayName,
+    completedDays: entry.completedDays,
     currentPage: entry.currentPage,
     progressPercent: entry.progressPercent,
     status: entry.finished ? 'finished' : 'reading',
     points: entry.finished ? 100 : entry.progressPercent,
     streak: entry.streak,
-    badges: entry.badges,
+    badges: entry.completedDays > 0 ? [`${entry.completedDays}/7 أوسمة`] : [],
     reflection: entry.reflection,
   })),
 }
 
-export function getPreviewLandingEntries() {
-  return SORTED_PREVIEW_ENTRIES
+export function getPreviewLandingEntries(totalPages = PREVIEW_BOOK_TOTAL_PAGES) {
+  return getMockLeaderboardEntries(totalPages)
 }
+
+function buildArchiveRound({ id, roundNumber, fridayDate, book, readers }) {
+  const ranked = sortLiveLeaderboard(
+    readers.map((reader, idx) => ({
+      id: `${id}-r${idx + 1}`,
+      streak: reader.streak,
+      ...normalizeProgressRecord(
+        {
+          displayName: reader.name,
+          completedDays: reader.days,
+          currentPage: getStageEndPage(reader.days, book.totalPages),
+          hidden: false,
+          updatedAt: { toMillis: () => 1700000000000 + idx * 1000 },
+        },
+        book.totalPages,
+      ),
+    })),
+  )
+
+  return {
+    id,
+    roundNumber,
+    fridayDate,
+    book,
+    summary: [],
+    entries: ranked.map((entry) => ({
+      id: entry.id,
+      rank: entry.rank,
+      name: entry.displayName,
+      completedDays: entry.completedDays,
+      currentPage: entry.currentPage,
+      progressPercent: entry.progressPercent,
+      status: entry.finished ? 'finished' : 'reading',
+      points: entry.finished ? 100 : entry.progressPercent,
+      streak: entry.streak,
+      badges: entry.finished ? ['أتمّ الكتاب', '7/7 أوسمة'] : [`${entry.completedDays}/7 أوسمة`],
+    })),
+  }
+}
+
+export const PREVIEW_PAST_ROUNDS = [
+  buildArchiveRound({
+    id: 'archive-round-04',
+    roundNumber: 4,
+    fridayDate: '2026-11-20',
+    book: { title: 'عرس الزين', author: 'الطيب صالح', totalPages: 120 },
+    readers: [
+      { name: 'سارة أحمد', days: 7, streak: 4 },
+      { name: 'عمر خالد', days: 7, streak: 4 },
+      { name: 'آمنة علي', days: 7, streak: 3 },
+      { name: 'طارق حسن', days: 6, streak: 3 },
+      { name: 'نورة إبراهيم', days: 5, streak: 2 },
+      { name: 'مصعب الفاتح', days: 4, streak: 2 },
+    ],
+  }),
+  buildArchiveRound({
+    id: 'archive-round-03',
+    roundNumber: 3,
+    fridayDate: '2026-11-13',
+    book: { title: 'بندر شاه', author: 'الطيب صالح', totalPages: 160 },
+    readers: [
+      { name: 'عمر خالد', days: 7, streak: 3 },
+      { name: 'آمنة علي', days: 7, streak: 2 },
+      { name: 'سارة أحمد', days: 7, streak: 3 },
+      { name: 'مصعب الفاتح', days: 6, streak: 2 },
+      { name: 'رندا محمد', days: 5, streak: 2 },
+      { name: 'أنس عبد الله', days: 4, streak: 1 },
+    ],
+  }),
+  buildArchiveRound({
+    id: 'archive-round-02',
+    roundNumber: 2,
+    fridayDate: '2026-11-06',
+    book: { title: 'دومة ود حامد', author: 'الطيب صالح', totalPages: 110 },
+    readers: [
+      { name: 'سارة أحمد', days: 7, streak: 2 },
+      { name: 'طارق حسن', days: 7, streak: 2 },
+      { name: 'نورة إبراهيم', days: 7, streak: 2 },
+      { name: 'عمر خالد', days: 6, streak: 2 },
+      { name: 'مروة عثمان', days: 5, streak: 1 },
+      { name: 'يوسف الصادق', days: 4, streak: 1 },
+    ],
+  }),
+  buildArchiveRound({
+    id: 'archive-round-01',
+    roundNumber: 1,
+    fridayDate: '2026-10-30',
+    book: { title: 'الشوق إلى المعرفة', author: 'عبد الله الطيب', totalPages: 150 },
+    readers: [
+      { name: 'آمنة علي', days: 7, streak: 1 },
+      { name: 'سارة أحمد', days: 7, streak: 1 },
+      { name: 'عمر خالد', days: 6, streak: 1 },
+      { name: 'طارق حسن', days: 6, streak: 1 },
+      { name: 'رندا محمد', days: 5, streak: 1 },
+      { name: 'أنس عبد الله', days: 3, streak: 1 },
+    ],
+  }),
+]

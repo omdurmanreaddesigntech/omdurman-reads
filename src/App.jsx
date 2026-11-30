@@ -46,7 +46,7 @@ import Vision from './components/Vision'
 import Goals from './components/Goals'
 import WhatWeDo from './components/WhatWeDo'
 import LandingLeaderboard from './components/LandingLeaderboard'
-import Offices from './components/Offices'
+import OfficesPreview from './components/OfficesPreview'
 import GalleryPreview from './components/GalleryPreview'
 import Future from './components/Future'
 import JoinUs from './components/JoinUs'
@@ -63,6 +63,7 @@ import legal from './data/legal.json'
 // office/legal bundles). Their JSON and component code then load only when
 // a visitor actually opens an office or legal page, and cache separately
 // from the shell.
+const OfficesPage = lazy(() => import('./components/OfficesPage'))
 const OfficeDetail = lazy(() => import('./components/OfficeDetail'))
 const LegalPage = lazy(() => import('./components/LegalPage'))
 const ChallengePage = lazy(() => import('./components/ChallengePage'))
@@ -134,7 +135,7 @@ function PageErrorBoundary({ children }) {
   return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
 }
 
-/** The landing page: Hero stays visible, the rest reveals on scroll. */
+/** The landing page: Hero stays visible, Top-10 leaderboard follows directly, then the narrative sections. */
 function LandingPage() {
   return (
     <>
@@ -142,10 +143,10 @@ function LandingPage() {
 
       {/* Sections below the fold reveal once in view (see Reveal.jsx). */}
       <Reveal>
-        <About />
+        <LandingLeaderboard />
       </Reveal>
       <Reveal>
-        <LandingLeaderboard />
+        <About />
       </Reveal>
       <Reveal>
         <Vision />
@@ -157,7 +158,7 @@ function LandingPage() {
         <WhatWeDo />
       </Reveal>
       <Reveal>
-        <Offices />
+        <OfficesPreview />
       </Reveal>
       <Reveal>
         <GalleryPreview />
@@ -191,6 +192,7 @@ export default function App() {
             <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route index element={<LandingPage />} />
+                <Route path="offices" element={<OfficesPage />} />
                 <Route path="offices/:officeId" element={<OfficeDetail />} />
                 <Route path="challenge" element={<ChallengePage />} />
                 <Route path="gallery" element={<GalleryPage />} />

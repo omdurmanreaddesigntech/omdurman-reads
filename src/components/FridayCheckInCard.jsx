@@ -1,21 +1,11 @@
 /**
  * FridayCheckInCard
  *
- * Purpose:
- * Renders the live Sudan-time (`Africa/Khartoum`, UTC+2) Friday Window banner
- * with a mechanical split-flap countdown (21st.dev FlipCountdown pattern),
- * and unlocks the interactive Check-In message builder on Fridays whenever an
- * active Round is published.
+ * Purpose: Live Sudan-time (`Africa/Khartoum`, UTC+2) Friday Window banner with
+ * split-flap countdown and interactive WhatsApp/cloud Check-In form honoring
+ * the 4-hour honesty cooldown and stage ceiling.
  *
- * Why it exists:
- * Enables weekly Reading Challenge participation in a 100% frontend-only SPA
- * while keeping strict L1 CSP (`form-action 'none'`, `connect-src 'self'`).
- * When open, the card expands to a balanced 2-column internal split on desktop
- * (countdown on the start side, spacious form on the end side) so inputs never
- * cramp and sibling cards never stretch into empty space.
- *
- * Used by:
- * ChallengePage.jsx
+ * Reused In: ChallengePage.jsx
  */
 import { useEffect, useId, useState } from 'react'
 import { siteConfig } from '../config/site'
@@ -27,6 +17,12 @@ import {
   getFridayWindowState,
   validateCheckInInput,
 } from '../lib/fridayWindow'
+import {
+  getHonestyCooldownState,
+  getMaxAllowedPageForNextStep,
+  inferCompletedDaysFromPage,
+  resolveAnchoredProgress,
+} from '../lib/readingPace'
 import Icon from './icons'
 
 // Temporary local preview switch: forces the Friday countdown to 00:00:00:00
@@ -77,6 +73,8 @@ export default function FridayCheckInCard({
   labels,
   windowState: externalWindowState,
   liveRoundId = '',
+  readerRecord = null,
+  fullWidth = false,
 }) {
   const { user } = useAuth()
   const { fridayWindow, checkIn } = labels
@@ -88,6 +86,7 @@ export default function FridayCheckInCard({
   const [reflection, setReflection] = useState('')
   const [touched, setTouched] = useState(false)
   const [copyStatus, setCopyStatus] = useState('idle')
+  const [honestyNotice, setHonestyNotice] = useState('')
 
   const name = nameEdited ? customName : customName || (user?.displayName ?? '')
 
@@ -152,14 +151,55 @@ export default function FridayCheckInCard({
   }
 
   const syncCheckInToCloud = () => {
+    setHonestyNotice('')
     if (!user?.uid || !liveRoundId || !validation.valid || totalPages <= 0) return
+
+    const prevAnchored = readerRecord
+      ? resolveAnchoredProgress({
+          completedDays: readerRecord.completedDays,
+          currentPage: readerRecord.currentPage,
+          totalPages,
+        })
+      : { completedDays: 0, currentPage: 0 }
+
+    const isAdvancing = validation.resolvedPage > prevAnchored.currentPage
+    if (isAdvancing) {
+      const cooldown = getHonestyCooldownState({
+        lastProgressAtMs: readerRecord?.lastProgressAtMs ?? 0,
+        completedDays: prevAnchored.completedDays,
+        currentPage: prevAnchored.currentPage,
+      })
+      if (cooldown.isLocked) {
+        setHonestyNotice(checkIn.cooldownBlocked)
+        return
+      }
+
+      const maxAllowed = getMaxAllowedPageForNextStep(prevAnchored.completedDays, totalPages)
+      if (validation.resolvedPage > maxAllowed) {
+        setHonestyNotice(`${checkIn.stageLimitExceeded} ${maxAllowed} ${labels.pageUnit}).`)
+        return
+      }
+    }
+
+    const nextDays = isAdvancing
+      ? Math.min(
+          prevAnchored.completedDays + 1,
+          Math.max(
+            prevAnchored.completedDays,
+            inferCompletedDaysFromPage(validation.resolvedPage, totalPages),
+          ),
+        )
+      : prevAnchored.completedDays
+
     upsertReaderProgress({
       roundId: liveRoundId,
       uid: user.uid,
       displayName: name || user.displayName || labels.auth.readerBadge,
-      currentPage: validation.resolvedPage,
+      currentPage: isAdvancing ? validation.resolvedPage : prevAnchored.currentPage,
+      completedDays: nextDays,
       totalPages,
       reflection,
+      previousRecord: readerRecord,
     }).catch(() => {})
   }
 
@@ -181,6 +221,8 @@ export default function FridayCheckInCard({
     }
   }
 
+  const isWideClosedLayout = fullWidth && !canCheckIn
+
   return (
     <section
       aria-label={fridayWindow.heading}
@@ -188,48 +230,58 @@ export default function FridayCheckInCard({
     >
       <div className={canCheckIn ? 'grid items-start gap-8 lg:grid-cols-12' : ''}>
         {/* Header + Split-Flap Countdown column */}
-        <div className={canCheckIn ? 'lg:col-span-5' : ''}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-muted-surface text-primary">
-                <Icon name="calendar" className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-h3 font-bold text-heading">{fridayWindow.heading}</h2>
-                <p className="text-xs text-muted-ink">{fridayWindow.timezoneNote}</p>
+        <div
+          className={
+            canCheckIn
+              ? 'lg:col-span-5'
+              : isWideClosedLayout
+                ? 'grid items-center gap-6 lg:grid-cols-12'
+                : ''
+          }
+        >
+          <div className={isWideClosedLayout ? 'lg:col-span-6' : ''}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-muted-surface text-primary">
+                  <Icon name="calendar" className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-h3 font-bold text-heading">{fridayWindow.heading}</h2>
+                  <p className="text-xs text-muted-ink">{fridayWindow.timezoneNote}</p>
+                </div>
               </div>
+
+              <span
+                className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 text-xs font-bold ${
+                  canCheckIn
+                    ? 'bg-primary text-background'
+                    : 'border border-border-soft bg-muted-surface text-foreground'
+                }`}
+              >
+                {canCheckIn && (
+                  <span
+                    aria-hidden="true"
+                    className="live-dot inline-block h-2 w-2 rounded-pill bg-background"
+                  />
+                )}
+                {FORCE_FRIDAY_PREVIEW
+                  ? fridayWindow.previewBadge
+                  : canCheckIn
+                    ? fridayWindow.openBadge
+                    : fridayWindow.closedBadge}
+              </span>
             </div>
 
-            <span
-              className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 text-xs font-bold ${
-                canCheckIn
-                  ? 'bg-primary text-background'
-                  : 'border border-border-soft bg-muted-surface text-foreground'
-              }`}
-            >
-              {canCheckIn && (
-                <span
-                  aria-hidden="true"
-                  className="live-dot inline-block h-2 w-2 rounded-pill bg-background"
-                />
-              )}
-              {FORCE_FRIDAY_PREVIEW
-                ? fridayWindow.previewBadge
-                : canCheckIn
-                  ? fridayWindow.openBadge
-                  : fridayWindow.closedBadge}
-            </span>
+            <p className="mt-4 text-sm text-foreground/85">
+              {!effectiveRound
+                ? fridayWindow.upcomingRoundNote
+                : isWindowOpen
+                  ? fridayWindow.openSubtitle
+                  : fridayWindow.closedSubtitle}
+            </p>
           </div>
 
-          <p className="mt-4 text-sm text-foreground/85">
-            {!effectiveRound
-              ? fridayWindow.upcomingRoundNote
-              : isWindowOpen
-                ? fridayWindow.openSubtitle
-                : fridayWindow.closedSubtitle}
-          </p>
-
-          <div className="mt-5">
+          <div className={isWideClosedLayout ? 'lg:col-span-6' : 'mt-5'}>
             <SplitFlapCountdown
               countdown={displayCountdown}
               units={fridayWindow.units}
@@ -427,6 +479,15 @@ export default function FridayCheckInCard({
                 className="rounded-card border border-border-soft bg-muted-surface px-4 py-2.5 text-sm text-foreground"
               >
                 {checkIn.copyFallback}
+              </p>
+            )}
+
+            {honestyNotice && (
+              <p
+                role="status"
+                className="rounded-card border border-primary/40 bg-muted-surface px-4 py-2.5 text-xs font-bold text-primary"
+              >
+                {honestyNotice}
               </p>
             )}
           </form>
