@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/useAuth'
-import { upsertReaderProgress } from '../lib/challengeStore'
+import { resolveUserPhotoUrl, upsertReaderProgress } from '../lib/challengeStore'
 import { getFridayWindowState } from '../lib/fridayWindow'
 import {
   buildPageCategories, calculateReadingPace, formatCooldownClock, getHonestyCooldownState,
@@ -140,7 +140,7 @@ export default function ReadingPaceCard({
       roundId: liveRoundId,
       uid: user.uid,
       displayName: user.displayName || labels.auth.readerBadge,
-      photoURL: user.photoURL || '',
+      photoURL: resolveUserPhotoUrl(user),
       currentPage: firstStagePage,
       completedDays: firstStageDays,
       totalPages: effectiveTotal,
@@ -197,7 +197,7 @@ export default function ReadingPaceCard({
           roundId: liveRoundId,
           uid: user.uid,
           displayName: user.displayName || labels.auth.readerBadge,
-          photoURL: user.photoURL || '',
+          photoURL: resolveUserPhotoUrl(user),
           currentPage: nextPage,
           completedDays: nextDays,
           totalPages: pace.safeTotalPages,
@@ -329,8 +329,11 @@ export default function ReadingPaceCard({
 
         <div className="mt-6 grid items-start gap-8 lg:grid-cols-12">
           {/* Weekly Book Spotlight (Book Name, Author, Pages, Readers & Finished) + Circular Ring */}
-          <div className="flex flex-col items-center justify-center text-center lg:col-span-4">
-            <div className="mb-5 w-full rounded-card bg-panel-deep p-5 text-start text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15">
+          <div className="flex flex-col items-center justify-center text-center lg:col-span-4 lg:mt-8">
+            <div
+              data-testid="weekly-book-spotlight"
+              className="mb-5 w-full rounded-card bg-panel-deep p-5 text-start text-on-panel-deep shadow-card ring-1 ring-on-panel-deep/15"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-on-panel-deep/80">
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="book" className="h-3.5 w-3.5" />

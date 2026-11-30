@@ -14,6 +14,7 @@
  */
 import Icon from './icons'
 import JoinButton from './JoinButton'
+import LeaderboardTable from './LeaderboardTable'
 import SpotlightCard from './SpotlightCard'
 
 export function WeeklyBookCard({ round, labels, compact = false }) {
@@ -146,5 +147,69 @@ export function BadgesShelf({ shelf }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+export function ArchiveRoundsPanel({
+  pastRounds = [],
+  selectedRound,
+  onSelectRound,
+  labels,
+}) {
+  return (
+    <div className="space-y-5">
+      {pastRounds.length === 0 ? (
+        <div className="rounded-card border border-border-soft bg-card p-8 text-center text-muted-ink shadow-card">
+          <p>{labels.noPastRounds}</p>
+        </div>
+      ) : (
+        <>
+          <div
+            aria-label={labels.selectPastRoundLabel}
+            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+          >
+            {pastRounds.map((round) => {
+              const isCurrent = selectedRound?.id === round.id
+              return (
+                <button
+                  key={round.id}
+                  type="button"
+                  onClick={() => onSelectRound(round.id)}
+                  className={`flex min-h-11 min-w-0 flex-col items-start justify-center rounded-card border px-3 py-2 text-start text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:gap-1.5 sm:rounded-pill sm:px-4 sm:text-sm ${
+                    isCurrent
+                      ? 'border-primary bg-primary text-background shadow-card'
+                      : 'border-border-soft bg-card text-foreground hover:border-accent/60'
+                  }`}
+                >
+                  <span
+                    className={`shrink-0 text-[11px] sm:text-sm ${
+                      isCurrent ? 'text-background/85 sm:text-background' : 'text-primary'
+                    }`}
+                  >
+                    {labels.roundLabel} {round.roundNumber}
+                  </span>
+                  <span className="hidden sm:inline" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="w-full truncate sm:w-auto">{round.book.title}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {selectedRound && (
+            <div className="space-y-4">
+              <WeeklyBookCard round={selectedRound} labels={labels} compact />
+              <LeaderboardTable
+                mode="round"
+                entries={selectedRound.entries}
+                totalPages={selectedRound.book.totalPages}
+                labels={labels}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }

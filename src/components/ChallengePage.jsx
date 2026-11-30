@@ -35,12 +35,14 @@ import {
 } from '../lib/challengeStore'
 import { isFirebaseConfigured } from '../lib/firebase'
 import { getFridayWindowState } from '../lib/fridayWindow'
+import { resolveUserPhotoUrl, subscribeOwnerAvatar } from '../lib/googleAvatar'
 import { buildPageCategories, TOTAL_READING_DAYS } from '../lib/readingPace'
-import { BadgesShelf, PreLaunchArenaCard, WeeklyBookCard } from './ChallengeCards'
+import { ArchiveRoundsPanel, BadgesShelf, PreLaunchArenaCard } from './ChallengeCards'
 import DailyMedalsShelf from './DailyMedalsShelf'
 import FridayCheckInCard, { FORCE_FRIDAY_PREVIEW } from './FridayCheckInCard'
 import LeaderboardPodium from './LeaderboardPodium'
 import LeaderboardTable from './LeaderboardTable'
+import OutsideTopTenBanner from './OutsideTopTenBanner'
 import ReadingPaceCard from './ReadingPaceCard'
 
 const BookEditorPanel = lazy(() => import('./BookEditorPanel'))
@@ -91,6 +93,7 @@ export default function ChallengePage() {
 
   const configured = isFirebaseConfigured()
   const [liveBookConfig, setLiveBookConfig] = useState(null)
+  const [ownerAvatarUrl, setOwnerAvatarUrl] = useState('')
   const [liveRows, setLiveRows] = useState([])
   const [readerRecordState, setReaderRecordState] = useState({ key: '', record: null })
   const [serverRankState, setServerRankState] = useState({ key: '', rank: null })
@@ -107,7 +110,12 @@ export default function ChallengePage() {
 
   useEffect(() => {
     if (!configured) return undefined
-    return subscribeActiveBookConfig((config) => setLiveBookConfig(config))
+    const unsubConfig = subscribeActiveBookConfig((config) => setLiveBookConfig(config))
+    const unsubOwnerAvatar = subscribeOwnerAvatar((url) => setOwnerAvatarUrl(url))
+    return () => {
+      unsubConfig()
+      unsubOwnerAvatar()
+    }
   }, [configured])
 
   const liveRoundId = liveBookConfig?.activeRoundId ?? ''
@@ -130,11 +138,19 @@ export default function ChallengePage() {
   const readerRecord =
     readerSubKey && readerRecordState.key === readerSubKey ? readerRecordState.record : null
 
+  const currentUserPhoto = resolveUserPhotoUrl(user)
+
   const normalizedLiveEntries =
     liveRoundId && liveTotalPages > 0
       ? liveRows.map((row) => ({
           id: row.id,
-          ...normalizeProgressRecord(row, liveTotalPages),
+          ...normalizeProgressRecord(
+            {
+              ...row,
+              photoURL: row.photoURL || (user?.uid && row.id === user.uid ? currentUserPhoto : ''),
+            },
+            liveTotalPages,
+          ),
         }))
       : []
 
@@ -143,7 +159,7 @@ export default function ChallengePage() {
       ? liveTotalPages
       : staticActiveRound?.book?.totalPages ?? PREVIEW_CHALLENGE_ROUND.book.totalPages
 
-  const ownerPhotoURL = isEditor && user?.photoURL ? user.photoURL : ''
+  const ownerPhotoURL = ownerAvatarUrl || (isEditor ? currentUserPhoto : '')
 
   const mergedLiveEntries =
     liveRoundId && liveTotalPages > 0
@@ -156,13 +172,37 @@ export default function ChallengePage() {
         ).map(toChallengeTableEntry)
       : []
 
-  const previewRoundWithOwnerPhoto =
-    ENABLE_MOCK_LEADERBOARD_FILLERS && ownerPhotoURL
+  const previewLocalUserEntries =
+    !liveRoundId &&
+    user?.uid &&
+    !isEditor &&
+    (localProgress.completedDays > 0 || localProgress.currentPage > 0)
+      ? [
+          {
+            id: user.uid,
+            ...normalizeProgressRecord(
+              {
+                displayName: user.displayName || challengeCopy.auth.readerBadge,
+                photoURL: currentUserPhoto,
+                completedDays: localProgress.completedDays,
+                currentPage: localProgress.currentPage,
+                hidden: false,
+                updatedAt: { toMillis: () => localProgress.lastProgressAtMs || 0 },
+              },
+              PREVIEW_CHALLENGE_ROUND.book.totalPages,
+            ),
+          },
+        ]
+      : []
+
+  const previewRoundDynamic =
+    ENABLE_MOCK_LEADERBOARD_FILLERS && (ownerPhotoURL || previewLocalUserEntries.length > 0)
       ? {
           ...PREVIEW_CHALLENGE_ROUND,
-          entries: getMockLeaderboardEntries(
-            PREVIEW_CHALLENGE_ROUND.book.totalPages,
-            ownerPhotoURL,
+          entries: mergeLiveAndMockLeaderboard(
+            previewLocalUserEntries,
+            getMockLeaderboardEntries(PREVIEW_CHALLENGE_ROUND.book.totalPages, ownerPhotoURL),
+            TOP_BOARD_CAP,
           ).map(toChallengeTableEntry),
         }
       : PREVIEW_CHALLENGE_ROUND
@@ -181,7 +221,7 @@ export default function ChallengePage() {
           summary: [],
           entries: mergedLiveEntries,
         }
-      : staticActiveRound ?? (ENABLE_MOCK_LEADERBOARD_FILLERS ? previewRoundWithOwnerPhoto : null)
+      : staticActiveRound ?? (ENABLE_MOCK_LEADERBOARD_FILLERS ? previewRoundDynamic : null)
 
   const inListRank =
     user?.uid && effectiveActiveRound
@@ -294,7 +334,7 @@ export default function ChallengePage() {
             onLocalProgressChange={handleLocalProgressChange}
           />
 
-          {/* Row 2: Full-width Friday Window & Check-In */}
+          {/* Row 2: Full-width Friday Countdown / Check-In */}
           {effectiveActiveRound ? (
             <FridayCheckInCard
               activeRound={effectiveActiveRound}
@@ -302,7 +342,6 @@ export default function ChallengePage() {
               windowState={windowState}
               liveRoundId={liveRoundId}
               readerRecord={readerRecord}
-              fullWidth
             />
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-12">
@@ -375,29 +414,18 @@ export default function ChallengePage() {
                       />
                     )}
                     {normalizedReaderOutsideTop10 && (
-                      <div className="mt-3 flex items-center justify-between gap-3 rounded-card border border-primary/45 bg-muted-surface px-4 py-3 shadow-card">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-pill bg-primary px-2.5 text-xs font-bold tabular-nums text-background">
-                            #{currentUserRank}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-heading">
-                              {normalizedReaderOutsideTop10.displayName}{' '}
-                              <span className="ms-1 rounded-pill bg-card px-2 py-0.5 text-xs text-primary">
-                                {challengeCopy.landingLeaderboard.youBadge}
-                              </span>
-                            </p>
-                            <p className="text-xs tabular-nums text-muted-ink">
-                              {normalizedReaderOutsideTop10.currentPage} / {effectiveBookPages}{' '}
-                              {challengeCopy.pageUnit} · {normalizedReaderOutsideTop10.completedDays}/
-                              {TOTAL_READING_DAYS} {challengeCopy.landingLeaderboard.medalsUnit}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-sm font-bold tabular-nums text-primary">
-                          {normalizedReaderOutsideTop10.progressPercent}%
-                        </span>
-                      </div>
+                      <OutsideTopTenBanner
+                        rank={currentUserRank}
+                        displayName={normalizedReaderOutsideTop10.displayName}
+                        photoURL={normalizedReaderOutsideTop10.photoURL || currentUserPhoto}
+                        currentPage={normalizedReaderOutsideTop10.currentPage}
+                        totalPages={effectiveBookPages}
+                        completedDays={normalizedReaderOutsideTop10.completedDays}
+                        progressPercent={normalizedReaderOutsideTop10.progressPercent}
+                        youBadge={challengeCopy.landingLeaderboard.youBadge}
+                        pageUnit={challengeCopy.pageUnit}
+                        medalsUnit={challengeCopy.landingLeaderboard.medalsUnit}
+                      />
                     )}
                   </>
                 )}
@@ -421,60 +449,12 @@ export default function ChallengePage() {
                 )}
 
                 {activeTab === 'archive' && (
-                  <div className="space-y-5">
-                    {effectivePastRounds.length === 0 ? (
-                      <div className="rounded-card border border-border-soft bg-card p-8 text-center text-muted-ink shadow-card">
-                        <p>{challengeCopy.noPastRounds}</p>
-                      </div>
-                    ) : (
-                      <>
-                        <div
-                          aria-label={challengeCopy.selectPastRoundLabel}
-                          className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
-                        >
-                          {effectivePastRounds.map((round) => {
-                            const isCurrent = selectedPastRound?.id === round.id
-                            return (
-                              <button
-                                key={round.id}
-                                type="button"
-                                onClick={() => setSelectedArchiveId(round.id)}
-                                className={`flex min-h-11 min-w-0 flex-col items-start justify-center rounded-card border px-3 py-2 text-start text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:gap-1.5 sm:rounded-pill sm:px-4 sm:text-sm ${
-                                  isCurrent
-                                    ? 'border-primary bg-primary text-background shadow-card'
-                                    : 'border-border-soft bg-card text-foreground hover:border-accent/60'
-                                }`}
-                              >
-                                <span
-                                  className={`shrink-0 text-[11px] sm:text-sm ${
-                                    isCurrent ? 'text-background/85 sm:text-background' : 'text-primary'
-                                  }`}
-                                >
-                                  {challengeCopy.roundLabel} {round.roundNumber}
-                                </span>
-                                <span className="hidden sm:inline" aria-hidden="true">
-                                  ·
-                                </span>
-                                <span className="w-full truncate sm:w-auto">{round.book.title}</span>
-                              </button>
-                            )
-                          })}
-                        </div>
-
-                        {selectedPastRound && (
-                          <div className="space-y-4">
-                            <WeeklyBookCard round={selectedPastRound} labels={challengeCopy} compact />
-                            <LeaderboardTable
-                              mode="round"
-                              entries={selectedPastRound.entries}
-                              totalPages={selectedPastRound.book.totalPages}
-                              labels={challengeCopy}
-                            />
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  <ArchiveRoundsPanel
+                    pastRounds={effectivePastRounds}
+                    selectedRound={selectedPastRound}
+                    onSelectRound={setSelectedArchiveId}
+                    labels={challengeCopy}
+                  />
                 )}
               </div>
             </div>

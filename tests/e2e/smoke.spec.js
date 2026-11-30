@@ -89,6 +89,25 @@ test('reading challenge page: no back button, iOS cooldown toast, 4 archive roun
   await expect(page.locator('input[type="range"]')).toHaveCount(0)
   await expect(page.getByText(challenge.bookEditor.heading)).toHaveCount(0)
 
+  // Closed Friday card shows ONLY the next-Friday countdown (no misleading "نافذة الجمعة" copy).
+  const isSudanFriday =
+    new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Africa/Khartoum' }).format(
+      new Date(),
+    ) === 'Fri'
+  if (!isSudanFriday) {
+    await expect(page.getByText(challenge.fridayWindow.countdownLabel)).toBeVisible()
+    await expect(page.getByRole('heading', { name: challenge.fridayWindow.heading })).toHaveCount(0)
+  }
+
+  // Desktop: Weekly Book Info box aligns vertically with the top row of 7-day phase cards.
+  const bookTop = await personalPlan
+    .getByTestId('weekly-book-spotlight')
+    .evaluate((el) => el.getBoundingClientRect().top)
+  const saturdayTop = await personalPlan
+    .getByRole('button', { name: /السبت/ })
+    .evaluate((el) => el.getBoundingClientRect().top)
+  expect(Math.abs(bookTop - saturdayTop)).toBeLessThanOrEqual(4)
+
   // 3 tab buttons use concise Arabic labels and contain zero icons.
   await expect(page.locator('#tab-round')).toHaveText('جولة الأسبوع')
   await expect(page.locator('#tab-season')).toHaveText('متصدرين للموسم')

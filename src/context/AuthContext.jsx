@@ -30,6 +30,11 @@ import {
   isFirebaseConfigured,
 } from '../lib/firebase'
 import { upsertPrivateUserProfile } from '../lib/challengeStore'
+import {
+  resolveUserPhotoUrl,
+  saveOwnerAvatar,
+  syncReaderProfileToActiveRound,
+} from '../lib/googleAvatar'
 
 const UNCONFIGURED_MESSAGE =
   'تسجيل الدخول عبر جوجل غير متاح حالياً لأن إعدادات Firebase لم تُربط بعد. يمكنك متابعة القراءة كزائر.'
@@ -82,13 +87,28 @@ export function AuthProvider({ children }) {
         setLoading(false)
 
         if (nextUser) {
-          // A profile write failure (offline, rules, quota) must never block
-          // the login itself; the leaderboard still works without it.
+          const photoURL = resolveUserPhotoUrl(nextUser)
+
+          // Profile/avatar sync failures (offline, rules, quota) must never block
+          // sign-in itself; the app and leaderboard stay responsive either way.
           upsertPrivateUserProfile({
             uid: nextUser.uid,
             email: nextUser.email || '',
             displayName: nextUser.displayName || '',
+            photoURL,
           }).catch(() => {})
+
+          if (photoURL) {
+            syncReaderProfileToActiveRound({
+              uid: nextUser.uid,
+              displayName: nextUser.displayName || '',
+              photoURL,
+            }).catch(() => {})
+
+            if (isAuthorizedEditorEmail(nextUser.email, nextUser.emailVerified === true)) {
+              saveOwnerAvatar(photoURL).catch(() => {})
+            }
+          }
         }
       },
       (error) => {

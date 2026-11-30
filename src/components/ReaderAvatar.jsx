@@ -14,7 +14,8 @@
  * `name` (string), `photoURL` (string), `className` (string)
  */
 import { useState } from 'react'
-import { getInitials, sanitizeGooglePhotoUrl } from '../lib/challengeStore'
+import { getInitials } from '../lib/challengeStore'
+import { sanitizeGooglePhotoUrl } from '../lib/googleAvatar'
 
 export default function ReaderAvatar({ name = '', photoURL = '', className = '' }) {
   const safeUrl = sanitizeGooglePhotoUrl(photoURL)
@@ -30,7 +31,6 @@ export default function ReaderAvatar({ name = '', photoURL = '', className = '' 
         <img
           src={safeUrl}
           alt=""
-          loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailedUrl(safeUrl)}

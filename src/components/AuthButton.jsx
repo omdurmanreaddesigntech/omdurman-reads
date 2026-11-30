@@ -16,6 +16,7 @@
 import { useState } from 'react'
 import { useAuth } from '../context/useAuth'
 import challengeCopy from '../data/challenge.json'
+import { resolveUserPhotoUrl } from '../lib/googleAvatar'
 import Icon from './icons'
 import ReaderAvatar from './ReaderAvatar'
 
@@ -107,7 +108,7 @@ export default function AuthButton({
           <div className="flex min-w-0 items-center gap-2">
             <ReaderAvatar
               name={displayName}
-              photoURL={user?.photoURL ?? ''}
+              photoURL={resolveUserPhotoUrl(user)}
               className="h-8 w-8 bg-primary text-xs text-background"
             />
             <div className="min-w-0 text-start">

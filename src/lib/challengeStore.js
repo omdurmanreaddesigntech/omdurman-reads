@@ -14,6 +14,11 @@ import {
 } from 'firebase/firestore'
 import { getFirebaseServices } from './firebase'
 import {
+  resolveUserPhotoUrl,
+  sanitizeGooglePhotoUrl,
+  upsertPrivateUserProfile,
+} from './googleAvatar'
+import {
   getStageEndPage, inferCompletedDaysFromPage, resolveAnchoredProgress, TOTAL_READING_DAYS,
 } from './readingPace'
 
@@ -22,15 +27,9 @@ const FALLBACK_READER_NAME = 'قارئ أمدرمان'
 const MAX_REFLECTION_LENGTH = 240
 const MAX_DISPLAY_NAME_LENGTH = 60
 const MAX_LEADERBOARD_FETCH = 50
-const GOOGLE_PHOTO_URL_RE = /^https:\/\/[a-zA-Z0-9-]+\.googleusercontent\.com\/[^\s]{1,460}$/
 const noop = () => {}
 
-/** Allows only verified Google Auth avatar URLs (`*.googleusercontent.com`). */
-export function sanitizeGooglePhotoUrl(value) {
-  const trimmed = String(value ?? '').trim()
-  if (!trimmed || trimmed.length > 512) return ''
-  return GOOGLE_PHOTO_URL_RE.test(trimmed) ? trimmed : ''
-}
+export { resolveUserPhotoUrl, sanitizeGooglePhotoUrl, upsertPrivateUserProfile }
 
 function toSafeInt(value, fallback = 0) {
   const parsed = Number(value)
@@ -326,29 +325,6 @@ export async function saveActiveBookConfig({
   })
 
   return { ok: true, activeRoundId, roundNumber }
-}
-
-/** Creates or refreshes the signed-in user's private profile document. */
-export async function upsertPrivateUserProfile({ uid, email = '', displayName = '' } = {}) {
-  const services = getFirebaseServices()
-  if (!services || !uid) return null
-
-  const profileRef = doc(services.db, 'userProfiles', uid)
-  const snapshot = await getDoc(profileRef)
-  const safeName = String(displayName ?? '').trim().slice(0, 80)
-
-  if (snapshot.exists()) {
-    await updateDoc(profileRef, { email, displayName: safeName, lastSeenAt: serverTimestamp() })
-    return { created: false }
-  }
-
-  await setDoc(profileRef, {
-    email,
-    displayName: safeName,
-    createdAt: serverTimestamp(),
-    lastSeenAt: serverTimestamp(),
-  })
-  return { created: true }
 }
 
 /** Reads one reader's progress document for the active round. */

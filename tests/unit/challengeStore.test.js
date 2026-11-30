@@ -10,6 +10,7 @@ import {
   getInitials,
   mergeLiveAndMockLeaderboard,
   normalizeProgressRecord,
+  resolveUserPhotoUrl,
   sanitizeGooglePhotoUrl,
   sortLiveLeaderboard,
   validateBookConfigInput,
@@ -328,11 +329,36 @@ describe('challengePreview dataset', () => {
     }
   })
 
-  it('sanitizes Google Auth avatar URLs and rejects arbitrary external hosts', () => {
+  it('sanitizes Google Auth avatar URLs, extracts providerData fallback, and attaches owner photo to #3', () => {
     const valid = 'https://lh3.googleusercontent.com/a/ACg8ocSampleAvatar=s96-c'
+    const validGgpht = 'https://lh3.ggpht.com/-abc123/photo.jpg'
+    const validNested = 'https://lh3.a.googleusercontent.com/a-/ALV-UjSample=s96-c'
+
     expect(sanitizeGooglePhotoUrl(valid)).toBe(valid)
+    expect(sanitizeGooglePhotoUrl(validGgpht)).toBe(validGgpht)
+    expect(sanitizeGooglePhotoUrl(validNested)).toBe(validNested)
     expect(sanitizeGooglePhotoUrl('https://evil.example.com/pixel.png')).toBe('')
     expect(sanitizeGooglePhotoUrl('javascript:alert(1)')).toBe('')
     expect(sanitizeGooglePhotoUrl('')).toBe('')
+
+    expect(resolveUserPhotoUrl({ photoURL: valid })).toBe(valid)
+    expect(
+      resolveUserPhotoUrl({
+        photoURL: null,
+        providerData: [{ providerId: 'google.com', photoURL: valid }],
+      }),
+    ).toBe(valid)
+    expect(
+      resolveUserPhotoUrl({
+        photoURL: 'https://evil.example.com/avatar.png',
+        providerData: [{ providerId: 'google.com', photoURL: validGgpht }],
+      }),
+    ).toBe(validGgpht)
+    expect(resolveUserPhotoUrl(null)).toBe('')
+
+    const withOwnerPhoto = getMockLeaderboardEntries(170, valid)
+    expect(withOwnerPhoto[2].displayName).toBe('معاذ الدليل')
+    expect(withOwnerPhoto[2].photoURL).toBe(valid)
+    expect(withOwnerPhoto[0].photoURL).toBe('')
   })
 })

@@ -9,20 +9,31 @@ rules_version = '2';
 // invariants are enforced directly in Cloud Firestore Rules.
 //
 // 1. Collection: challengeConfig
-//    Document ID: 'current' (singleton; all other docIds denied)
-//    Access: Public read; write (create/update) by single verified Book Editor
-//            only on ANY day of the week (supports in-place updates of bookTitle,
-//            bookAuthor, totalPages, and roundNumber while keeping activeRoundId
-//            unchanged so existing reader progress stays intact, as well as
-//            starting new rounds); delete denied.
-//    Fields (all 7 required, no extraneous keys allowed):
-//      - activeRoundId: string (3..80 chars, non-blank)  - Active round document ID under /rounds
-//      - roundNumber:   int (1..1000)                    - Sequential round number
-//      - bookTitle:     string (2..120 chars, non-blank) - Weekly book title
-//      - bookAuthor:    string (0..80 chars)             - Weekly book author (empty string allowed)
-//      - totalPages:    int (10..2000)                   - Total pages in the weekly book
-//      - updatedAt:     timestamp (== request.time)      - Server timestamp of last update
-//      - updatedByUid:  string (== request.auth.uid)     - UID of the editor who updated config
+//    Singleton documents ONLY ('current' and 'ownerAvatar'; all other docIds denied).
+//
+//    1a. Document ID: 'current'
+//        Access: Public read; write (create/update) by single verified Book Editor
+//                only on ANY day of the week (supports in-place updates of bookTitle,
+//                bookAuthor, totalPages, and roundNumber while keeping activeRoundId
+//                unchanged so existing reader progress stays intact, as well as
+//                starting new rounds); delete denied.
+//        Fields (all 7 required, no extraneous keys allowed):
+//          - activeRoundId: string (3..80 chars, non-blank)  - Active round document ID under /rounds
+//          - roundNumber:   int (1..1000)                    - Sequential round number
+//          - bookTitle:     string (2..120 chars, non-blank) - Weekly book title
+//          - bookAuthor:    string (0..80 chars)             - Weekly book author (empty string allowed)
+//          - totalPages:    int (10..2000)                   - Total pages in the weekly book
+//          - updatedAt:     timestamp (== request.time)      - Server timestamp of last update
+//          - updatedByUid:  string (== request.auth.uid)     - UID of the editor who updated config
+//
+//    1b. Document ID: 'ownerAvatar'
+//        Access: Public read (signed-in or signed-out visitors); write (create/update)
+//                by single verified Book Editor only; delete denied.
+//        PII Rule: Strictly ZERO PII (no email, uid, or displayName). Stores ONLY the
+//                  verified Book Editor's public Google avatar URL for leaderboard display.
+//        Fields (all 2 required, no extraneous keys allowed):
+//          - photoURL:  string (0..512 chars; '' or https://<subdomains>.(googleusercontent.com|ggpht.com)/<path>)
+//          - updatedAt: timestamp (== request.time)          - Server timestamp of last update
 //
 // 2. Collection: rounds/{roundId}/progress
 //    Document ID: {uid} (Firebase Auth UID of the reader)
@@ -40,7 +51,7 @@ rules_version = '2';
 //    PII Rule: MUST NEVER contain email, uid, or any PII (strictly enforced by exact allowed keys).
 //    Fields (all 9 required on reader writes, no extraneous keys allowed):
 //      - displayName:    string (2..60 chars, non-blank)            - Public reader display name / nickname
-//      - photoURL:       string (0..512 chars; '' or https://<host>.googleusercontent.com/<path>) - Optional Google Auth avatar URL
+//      - photoURL:       string (0..512 chars; '' or https://<subdomains>.(googleusercontent.com|ggpht.com)/<path>) - Optional Google Auth avatar URL
 //      - currentPage:    int (0..challengeConfig.totalPages)        - Current page reached
 //      - completedDays:  int (0..7)                                 - Completed 7-day reading stages
 //      - finished:       bool (== completedDays >= 7 || currentPage >= totalPages) - Derived completion flag
@@ -54,9 +65,12 @@ rules_version = '2';
 //    Document ID: {uid} (Firebase Auth UID of the user)
 //    Access: Strictly private PII (contains email). Readable ONLY by owner or Book Editor.
 //            Create/update/delete by owner only. NEVER publicly readable or readable by other users.
-//    Fields (all 4 required, no extraneous keys allowed):
+//            Legacy 4-key docs (without photoURL) cleanly upgrade to the 5-key schema on update
+//            while keeping createdAt immutable.
+//    Fields (all 5 required, no extraneous keys allowed):
 //      - email:       string (3..254 chars, == request.auth.token.email) - Authenticated email
 //      - displayName: string (0..80 chars)                               - User display name
+//      - photoURL:    string (0..512 chars; '' or https://<subdomains>.(googleusercontent.com|ggpht.com)/<path>) - Optional Google Auth avatar URL
 //      - createdAt:   timestamp (immutable; == request.time on create, unchanged on update)
 //      - lastSeenAt:  timestamp (== request.time)                        - Server timestamp of last activity
 //
@@ -121,7 +135,7 @@ service cloud.firestore {
         value.size() <= 512 &&
         (
           value == '' ||
-          value.matches('^https://[a-zA-Z0-9-]+\\.googleusercontent\\.com/[^\\s]{1,460}$')
+          value.matches('^https://([a-zA-Z0-9-]+\\.)+(googleusercontent\\.com|ggpht\\.com)/[^\\s]{1,460}$')
         );
     }
 
@@ -194,6 +208,14 @@ service cloud.firestore {
         data.updatedByUid is string &&
         data.updatedByUid.size() <= 128 &&
         data.updatedByUid == request.auth.uid &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOwnerAvatar(data) {
+      let allowedKeys = ['photoURL', 'updatedAt'];
+      return hasExactFields(data, allowedKeys) &&
+        isValidGooglePhotoUrl(data.photoURL) &&
         data.updatedAt is timestamp &&
         data.updatedAt == request.time;
     }
@@ -342,7 +364,7 @@ service cloud.firestore {
     }
 
     function isValidUserProfile(data) {
-      let allowedKeys = ['email', 'displayName', 'createdAt', 'lastSeenAt'];
+      let allowedKeys = ['email', 'displayName', 'photoURL', 'createdAt', 'lastSeenAt'];
       return hasExactFields(data, allowedKeys) &&
         ('email' in request.auth.token) &&
         request.auth.token.email is string &&
@@ -351,6 +373,7 @@ service cloud.firestore {
         data.email.size() <= 254 &&
         data.email == request.auth.token.email &&
         validStringMaxLength(data.displayName, 80) &&
+        isValidGooglePhotoUrl(data.photoURL) &&
         data.createdAt is timestamp &&
         data.lastSeenAt is timestamp &&
         data.lastSeenAt == request.time;
@@ -360,16 +383,30 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // Active weekly book & round configuration (singleton document: 'current').
-    // Editable by the verified Book Editor on ANY day of the week (in-place or new round).
+    // Singleton configuration documents:
+    // - 'current': Active weekly book & round configuration (editable by the verified
+    //   Book Editor on ANY day of the week, in-place or starting a new round).
+    // - 'ownerAvatar': Verified Book Editor's public Google avatar URL (zero PII).
     match /challengeConfig/{docId} {
-      allow read: if docId == 'current';
-      allow create: if docId == 'current' &&
-        isBookEditor() &&
-        isValidChallengeConfig(request.resource.data);
-      allow update: if docId == 'current' &&
-        isBookEditor() &&
-        isValidChallengeConfig(request.resource.data);
+      allow read: if docId == 'current' || docId == 'ownerAvatar';
+      allow create: if (
+          docId == 'current' &&
+          isBookEditor() &&
+          isValidChallengeConfig(request.resource.data)
+        ) || (
+          docId == 'ownerAvatar' &&
+          isBookEditor() &&
+          isValidOwnerAvatar(request.resource.data)
+        );
+      allow update: if (
+          docId == 'current' &&
+          isBookEditor() &&
+          isValidChallengeConfig(request.resource.data)
+        ) || (
+          docId == 'ownerAvatar' &&
+          isBookEditor() &&
+          isValidOwnerAvatar(request.resource.data)
+        );
       allow delete: if false;
     }
 

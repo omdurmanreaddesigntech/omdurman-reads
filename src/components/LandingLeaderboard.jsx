@@ -23,8 +23,10 @@ import {
   subscribeActiveBookConfig, subscribeReaderProgress, subscribeTopReaders,
 } from '../lib/challengeStore'
 import { isFirebaseConfigured } from '../lib/firebase'
-import { TOTAL_READING_DAYS } from '../lib/readingPace'
+import { resolveUserPhotoUrl, subscribeOwnerAvatar } from '../lib/googleAvatar'
+import { readSavedPace, TOTAL_READING_DAYS } from '../lib/readingPace'
 import Icon from './icons'
+import OutsideTopTenBanner from './OutsideTopTenBanner'
 import RankAnimatedIcon from './RankAnimatedIcon'
 import ReaderAvatar from './ReaderAvatar'
 import SectionHeading from './SectionHeading'
@@ -36,38 +38,10 @@ const MAX_LANDING_READERS = 10
 function ProgressBarSvg({ percent, label, inverted = false }) {
   const clamped = Math.min(100, Math.max(0, Math.round(percent)))
   return (
-    <div
-      role="progressbar"
-      aria-valuenow={clamped}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={label}
-      className="w-full"
-    >
-      <svg
-        viewBox="0 0 100 6"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="h-2 w-full overflow-hidden rounded-pill rtl:-scale-x-100"
-      >
-        <rect
-          x="0"
-          y="0"
-          width="100"
-          height="6"
-          rx="3"
-          className={inverted ? 'fill-on-panel-deep/20' : 'fill-muted-surface'}
-        />
-        {clamped > 0 && (
-          <rect
-            x="0"
-            y="0"
-            width={clamped}
-            height="6"
-            rx="3"
-            className={inverted ? 'fill-on-panel-deep' : 'fill-primary'}
-          />
-        )}
+    <div role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="w-full">
+      <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" className="h-2 w-full overflow-hidden rounded-pill rtl:-scale-x-100">
+        <rect x="0" y="0" width="100" height="6" rx="3" className={inverted ? 'fill-on-panel-deep/20' : 'fill-muted-surface'} />
+        {clamped > 0 && <rect x="0" y="0" width={clamped} height="6" rx="3" className={inverted ? 'fill-on-panel-deep' : 'fill-primary'} />}
       </svg>
     </div>
   )
@@ -77,16 +51,22 @@ export default function LandingLeaderboard() {
   const { user, isEditor } = useAuth()
   const configured = isFirebaseConfigured()
   const [configState, setConfigState] = useState({ loaded: !configured, config: null })
+  const [ownerAvatarUrl, setOwnerAvatarUrl] = useState('')
   const [liveRowsState, setLiveRowsState] = useState({ roundId: '', rows: [], error: false })
   const [readerRecState, setReaderRecState] = useState({ key: '', record: null })
   const [outsideRankState, setOutsideRankState] = useState({ key: '', rank: null })
 
   useEffect(() => {
     if (!configured) return undefined
-    return subscribeActiveBookConfig(
+    const unsubConfig = subscribeActiveBookConfig(
       (config) => setConfigState({ loaded: true, config }),
       () => setConfigState({ loaded: true, config: null }),
     )
+    const unsubOwnerAvatar = subscribeOwnerAvatar((url) => setOwnerAvatarUrl(url))
+    return () => {
+      unsubConfig()
+      unsubOwnerAvatar()
+    }
   }, [configured])
 
   const liveRoundId = configState.config?.activeRoundId ?? ''
@@ -128,20 +108,53 @@ export default function LandingLeaderboard() {
     : staticChallenge.activeRound?.book?.title ??
       (ENABLE_MOCK_LEADERBOARD_FILLERS ? PREVIEW_CHALLENGE_ROUND.book.title : '')
 
+  const currentUserPhoto = resolveUserPhotoUrl(user)
+
+  const localPreviewReader = (() => {
+    if (useLiveSource || !user?.uid || isEditor) return []
+    const saved = readSavedPace()
+    if (!saved || ((saved.completedDays ?? 0) <= 0 && (saved.currentPage ?? 0) <= 0)) return []
+    return [
+      {
+        id: user.uid,
+        ...normalizeProgressRecord(
+          {
+            displayName: user.displayName || challengeCopy.auth.readerBadge,
+            photoURL: currentUserPhoto,
+            completedDays: saved.completedDays ?? 0,
+            currentPage: saved.currentPage ?? 0,
+            hidden: false,
+            updatedAt: { toMillis: () => saved.lastProgressAtMs || 0 },
+          },
+          fallbackTotalPages,
+        ),
+      },
+    ]
+  })()
+
   const allLiveEntries = useLiveSource
     ? liveRowsState.rows.map((row) => ({
         id: row.id,
-        ...normalizeProgressRecord(row, liveTotalPages),
-      }))
-    : (staticChallenge.activeRound?.entries ?? []).map((entry) => ({
-        id: entry.name,
         ...normalizeProgressRecord(
-          { displayName: entry.name, currentPage: entry.currentPage, hidden: false },
-          fallbackTotalPages,
+          {
+            ...row,
+            photoURL: row.photoURL || (user?.uid && row.id === user.uid ? currentUserPhoto : ''),
+          },
+          liveTotalPages,
         ),
       }))
+    : [
+        ...localPreviewReader,
+        ...(staticChallenge.activeRound?.entries ?? []).map((entry) => ({
+          id: entry.name,
+          ...normalizeProgressRecord(
+            { displayName: entry.name, currentPage: entry.currentPage, hidden: false },
+            fallbackTotalPages,
+          ),
+        })),
+      ]
 
-  const ownerPhotoURL = isEditor && user?.photoURL ? user.photoURL : ''
+  const ownerPhotoURL = ownerAvatarUrl || (isEditor ? currentUserPhoto : '')
   const mockEntries = ENABLE_MOCK_LEADERBOARD_FILLERS
     ? getMockLeaderboardEntries(totalPages, ownerPhotoURL)
     : []
@@ -448,28 +461,18 @@ export default function LandingLeaderboard() {
 
               {/* Pinned rank strip when the signed-in reader is ranked outside Top 10 (e.g. #20) */}
               {outsideTop10Rank && normalizedOutsideReader && (
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-card border border-primary/45 bg-muted-surface px-4 py-3 shadow-card">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-pill bg-primary px-2.5 text-xs font-bold tabular-nums text-background">
-                      #{outsideTop10Rank}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-heading">
-                        {normalizedOutsideReader.displayName}{' '}
-                        <span className="ms-1 rounded-pill bg-card px-2 py-0.5 text-xs text-primary">
-                          {copy.youBadge}
-                        </span>
-                      </p>
-                      <p className="text-xs tabular-nums text-muted-ink">
-                        {normalizedOutsideReader.currentPage} / {totalPages} {challengeCopy.pageUnit} ·{' '}
-                        {normalizedOutsideReader.completedDays}/{TOTAL_READING_DAYS} {copy.medalsUnit}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-sm font-bold tabular-nums text-primary">
-                    {normalizedOutsideReader.progressPercent}%
-                  </span>
-                </div>
+                <OutsideTopTenBanner
+                  rank={outsideTop10Rank}
+                  displayName={normalizedOutsideReader.displayName}
+                  photoURL={normalizedOutsideReader.photoURL || currentUserPhoto}
+                  currentPage={normalizedOutsideReader.currentPage}
+                  totalPages={totalPages}
+                  completedDays={normalizedOutsideReader.completedDays}
+                  progressPercent={normalizedOutsideReader.progressPercent}
+                  youBadge={copy.youBadge}
+                  pageUnit={challengeCopy.pageUnit}
+                  medalsUnit={copy.medalsUnit}
+                />
               )}
 
               {hasMockFillers && (
